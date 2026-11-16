@@ -27,7 +27,7 @@ from crop_pilot.database.init_db import ensure_schema, seed_missing
 from crop_pilot.dispatch import approval
 from crop_pilot.dispatch import followups as desk_followups
 from crop_pilot.dispatch import sms, voice_calls
-from crop_pilot.fieldscan import deepleaf
+from crop_pilot.fieldscan import deepleaf, plant_classifier
 from crop_pilot.fieldscan import service as fieldscan
 from crop_pilot.greenhouse import readings as gh_readings
 from crop_pilot.plots import actions as plot_actions
@@ -549,7 +549,7 @@ def integrations():
     from crop_pilot.core import weather_sources
     from crop_pilot.payments import card, mpesa
     from crop_pilot.dispatch import whatsapp
-    return {"deepleaf": deepleaf.status(), "voice": voice_calls.status(), "weather": weather_sources.status(),
+    return {"deepleaf": deepleaf.status(), "plant_classifier": plant_classifier.status(), "voice": voice_calls.status(), "weather": weather_sources.status(),
             "whatsapp": whatsapp.status(), "sms": sms.gateway_status(),
             "mpesa": mpesa.status(), "card": card.status()}
 

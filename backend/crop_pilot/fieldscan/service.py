@@ -57,7 +57,8 @@ CREATE TABLE IF NOT EXISTS field_scans (
 def _ensure(conn) -> None:
     conn.executescript(SCHEMA)
     cols = {r[1] for r in conn.execute("PRAGMA table_info(field_scans)")}
-    for col in ("officer_finding", "officer_note", "image_quality", "submitted_by", "cloud_json", "ai_draft_json"):
+    for col in ("officer_finding", "officer_note", "image_quality", "submitted_by", "cloud_json", "ai_draft_json",
+                "classifier_json"):
         if col not in cols:
             conn.execute(f"ALTER TABLE field_scans ADD COLUMN {col} TEXT")   # fixed names, no user input
 
@@ -177,6 +178,8 @@ def analyse(image_b64: str, household_id: str | None, crop: str | None, submitte
 
     from crop_pilot.fieldscan import deepleaf          # optional cloud second opinion, for the officer only
     cloud = deepleaf.second_opinion(raw, hid, crop)
+    from crop_pilot.fieldscan import plant_classifier   # our own trained model(s), for the officer only
+    classifier = plant_classifier.classify(raw)
     # Qwen turns the best diagnosis text into the officer's draft and a Kiswahili call script (both drafts).
     from crop_pilot.fieldscan import voice_draft
     diagnosis = cloud["officer_draft"] if cloud and cloud.get("status") == "ok" else description
@@ -187,11 +190,12 @@ def analyse(image_b64: str, household_id: str | None, crop: str | None, submitte
     ext = "png" if raw[:4] == b"\x89PNG" else "jpg"
     with connect() as conn:
         cur = conn.execute("INSERT INTO field_scans (household_id, crop, image_file, model, description, "
-                           "candidates_json, created_at, image_quality, submitted_by, cloud_json, ai_draft_json) "
-                           "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                           "candidates_json, created_at, image_quality, submitted_by, cloud_json, ai_draft_json, "
+                           "classifier_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                            (hid, crop, "pending", model_used, description, json.dumps(candidates), telemetry.now_iso(),
                             json.dumps(quality), submitted_by, json.dumps(cloud) if cloud else None,
-                            json.dumps(ai_draft) if ai_draft else None))
+                            json.dumps(ai_draft) if ai_draft else None,
+                            json.dumps(classifier) if classifier else None))
         scan_id = cur.lastrowid
         name = f"scan_{scan_id}.{ext}"
         (SCAN_DIR / name).write_bytes(raw)
@@ -202,7 +206,7 @@ def analyse(image_b64: str, household_id: str | None, crop: str | None, submitte
             "candidates": candidates, "model": model_used, "status": "UNVERIFIED",
             "vision_available": status == "ok", "injection_flag": bool(hits), "image_quality": quality,
             "inconclusive": bool(quality["issues"]), "not_a_plant": quality["subject_present"] is False,
-            "cloud": cloud, "ai_draft": ai_draft, "submitted_by": submitted_by}
+            "cloud": cloud, "classifier": classifier, "ai_draft": ai_draft, "submitted_by": submitted_by}
 
 
 def list_scans() -> list[dict]:
@@ -216,6 +220,7 @@ def list_scans() -> list[dict]:
         r["not_a_plant"] = r["image_quality"].get("subject_present") is False
         r["cloud"] = json.loads(r.pop("cloud_json", None) or "null")
         r["ai_draft"] = json.loads(r.pop("ai_draft_json", None) or "null")
+        r["classifier"] = json.loads(r.pop("classifier_json", None) or "null")
     return rows
 
 

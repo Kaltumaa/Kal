@@ -85,6 +85,27 @@ def deepleaf_box(cloud: dict | None) -> None:
                    "it unless you put it in your message.")
 
 
+def classifier_box(results: list | None) -> None:
+    """Our own trained leaf classifier: one line per model, with its confidence. Officer only, never a verdict."""
+    if not results:
+        return
+    with ui.section():
+        st.markdown(":gray-badge[Our leaf classifier · not verified]")
+        for r in results:
+            name = {"plantvillage": "PlantVillage model", "plantdoc": "PlantDoc model"}.get(r.get("model"), r.get("model"))
+            if r.get("status") != "ok":
+                st.caption(f"{name}: not available ({r.get('error') or r.get('status')}).")
+                continue
+            conf = r.get("confidence")
+            pct = f"{conf * 100:.0f}% sure" if conf is not None else "confidence unknown"
+            others = ", ".join(f"{t['label']} ({t['confidence'] * 100:.0f}%)" for t in (r.get("top") or [])[1:]
+                               if t.get("confidence") is not None)
+            st.markdown(f"**{name}:** {r.get('label') or '—'} · {pct}")
+            st.caption((f"Next guesses: {others}. " if others else "") + (r.get("note") or ""))
+        st.caption("A second opinion for you to check against the photo; it never decides plant, spray or hold, and "
+                   "the farmer only sees it if you put it in your message.")
+
+
 def group_review(g: dict, by_id: dict) -> None:
     """Clear photos from one ward with the same AI suggestion: the officer looks at all of them, unticks any that
     differ, and signs once. Each photo still gets its own review record and audit line."""
@@ -169,8 +190,10 @@ def officer_page() -> None:
     scans = api.scans()
     pending = [s for s in scans if s["status"] == "UNVERIFIED"]
     done = [s for s in scans if s["status"] != "UNVERIFIED"]
-    dl = api.integrations()["deepleaf"]
-    st.caption(f"{len(pending)} waiting · {len(done)} reviewed · DeepLeaf second opinion: "
+    integ = api.integrations()
+    dl, pc = integ["deepleaf"], integ.get("plant_classifier") or {"enabled": False, "reason": "not reported"}
+    st.caption(f"{len(pending)} waiting · {len(done)} reviewed · Our leaf classifier: "
+               + ("on" if pc["enabled"] else f"off ({pc['reason']})") + " · DeepLeaf second opinion: "
                + ("on" if dl["enabled"] else f"off ({dl['reason']})"))
     if not pending:
         st.info("No photos waiting for verification.", icon=":material/task_alt:")
@@ -189,6 +212,7 @@ def officer_page() -> None:
                     st.markdown(f":gray-badge[Nyumba Kumi] Sent by lead farmer **{ui.farm_label(s['submitted_by'])}** "
                                 "for this neighbour, who has no smartphone.")
                 st.caption(f"AI description: {s['description'] or '—'}")
+                classifier_box(s.get("classifier"))
                 deepleaf_box(s.get("cloud"))
                 draft_box(s.get("ai_draft"))
                 issues = (s.get("image_quality") or {}).get("issues", [])

@@ -50,6 +50,11 @@ DEEPLEAF_API_KEY = os.environ.get("DEEPLEAF_API_KEY", "")
 # Server API (OpenAI-compatible), as published in https://api.deepleaf.org/v1/openapi.json ("servers").
 DEEPLEAF_BASE_URL = os.environ.get("DEEPLEAF_BASE_URL") or "https://api.deepleaf.org/v1/agronomist"
 DEEPLEAF_TIMEOUT_S = 60.0
+# Our own trained leaf classifier (PlantVillage + PlantDoc models), a separate small service. Off unless the URL is set.
+# Its answer is shown to the officer only and never changes a verdict. On the AWS server it runs at 127.0.0.1:8000.
+PLANT_CLASSIFIER_URL = os.environ.get("PLANT_CLASSIFIER_URL", "").rstrip("/")
+PLANT_CLASSIFIER_MODELS = os.environ.get("PLANT_CLASSIFIER_MODELS") or "plantvillage,plantdoc"
+PLANT_CLASSIFIER_TIMEOUT_S = 30.0
 # Farmers are sent to DeepLeaf as a salted hash of the household id, never a name or phone number.
 DEEPLEAF_ID_SALT = os.environ.get("DEEPLEAF_ID_SALT") or "mkulima-hub"
 

@@ -117,6 +117,19 @@ def deepleaf() -> dict:
     return _probe("DeepLeaf", "Plant second opinion", bool(config.DEEPLEAF_API_KEY), "DEEPLEAF_API_KEY", go)
 
 
+def plant_classifier() -> dict:
+    def go():
+        d = _ok(httpx.get(config.PLANT_CLASSIFIER_URL + "/", timeout=TIMEOUT), "Classifier").json()
+        ready = [f"{m} ({v.get('classes')} classes)" for m, v in (d.get("models") or {}).items() if v.get("ready")]
+        wanted = [m.strip() for m in config.PLANT_CLASSIFIER_MODELS.split(",") if m.strip()]
+        missing = [m for m in wanted if m not in (d.get("models") or {})]
+        if missing:
+            raise RuntimeError(f"model(s) not served: {', '.join(missing)}")
+        return "models ready: " + ", ".join(ready)
+    return _probe("Leaf classifier (ours)", "Photo second opinion", bool(config.PLANT_CLASSIFIER_URL),
+                  "PLANT_CLASSIFIER_URL", go)
+
+
 def ollama() -> dict:
     def go():
         r = _ok(httpx.get(f"{config.OLLAMA_HOST}/api/tags", timeout=TIMEOUT), "Ollama")
@@ -148,7 +161,8 @@ PLANNED = [
      "would replace that one field"),
 ]
 
-CHECKS = [open_meteo, visual_crossing, africas_talking, whatsapp, mpesa, card, deepleaf, ollama, filesystem_mcp]
+CHECKS = [open_meteo, visual_crossing, africas_talking, whatsapp, mpesa, card, plant_classifier, deepleaf, ollama,
+          filesystem_mcp]
 
 
 def _sandbox(name: str) -> bool:
