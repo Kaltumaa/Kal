@@ -1,0 +1,47 @@
+{
+  "ask": "KES 2.6M",
+  "notes1": "BEFORE THE SLIDE (no slide yet, 0:00-0:20):\nPicture a morning in Makuyu.\nMama Wanjiru walks to her plot. The rain came once… then stopped.\nShe kneels and touches the soil. It is dry.\nThe seedlings she paid for are starting to curl.\nWho does she call? Her extension officer: the person the county pays to advise farmers.\n\nSHOW SLIDE 1 (0:20-0:45):\nThat officer has 1,380 other farmers. Their phone is already ringing.\nEven visiting eight farms a day, the officer reaches Mama Wanjiru's farm about once every nine months. Today they juggle visits, phone calls and WhatsApp groups, checking everything by hand.\nMama Wanjiru is a character. But her morning is real for thousands of farmers.\nThe knowledge to save her crop exists. It just arrives too late. Not a shortage of knowledge. A shortage of timely support.",
+  "notes2": "0:45-1:05:\nAnd Mama Wanjiru is not alone.\nUnchecked fall armyworm can take half a maize harvest. In dry areas, maize and bean yields fell a fifth to a third below normal. Kenya is expecting to be 5.4 million bags of maize short.\n(point at the yellow box) So we asked: what if technology could help an officer decide which farmer needs attention first?",
+  "notes3": "1:05-1:30:\nTALO is a helper for the extension officer. Four steps.\nOne. Our AI assistant does the legwork: the rain forecast, the farm's history, pests nearby, the leaf photo. No officer can check all that for 1,380 farmers by hand.\nTwo. Clear farming rules, not the AI, decide: plant, spray, or wait.\nThree, the most important one. The officer reads it and signs it with their own name. Nothing reaches a farmer without a human signature.\nFour. Mama Wanjiru gets it on the phone she already owns: SMS, or a phone call in Kiswahili. No smartphone. No internet.\n(point at the bottom row) To be honest about what is real today: green works live, orange is the real SMS and M-Pesa systems in test mode, grey is built but not switched on, purple is next.\nLet me show you.\n\nTHEN SWITCH TO THE BROWSER FOR THE DEMO (1:30-3:50).",
+  "notes4": "AFTER THE DEMO (3:50-4:30):\nMama Wanjiru pays nothing.\nThe county, the cooperative or the NGO pays 50 shillings per farmer per month, from the budget they already use to support farmers.\nWhat does it cost us? About 16 shillings per piece of advice. Measured from our own system's records, not a guess. The AI runs on our own server, so we pay nothing per message to an AI company. The cost is the server, and the SMS.\nTo be honest: in a small pilot, we lose about 3 shillings a message on today's server. With ten times more farmers, we make a small profit on every message. And we know how to make it cheaper: right now the assistant re-reads all its notes at every step.\nWe have not yet asked a county to pay. That is the first thing our pilot tests.",
+  "notes5": "4:30-5:00:\nWe are asking for 2.6 million shillings to put TALO in the field for six months, with one county: 500 farmers, two wards, 20 lead farmers.\nWe will measure three things: how many days it takes for advice to reach a farmer, whether officers trust it enough to sign, and how many sprays were saved before the rain.\n(slow down) Let's go back to Mama Wanjiru. Next season, the spots appear on her beans… but this time, the answer arrives before the rain does. Signed by her own officer. On the phone she already owns.\nAsante sana.",
+  "margin_kes": [
+    -3.2,
+    2.5,
+    2.6
+  ],
+  "why_top": [
+    [
+      "Up to 58%",
+      "of crops lost to erratic rains",
+      "KALRO / FarmBiz"
+    ],
+    [
+      "30–40%",
+      "of yield lost to pests and diseases each year",
+      "CABI / IFAD Plantwise"
+    ],
+    [
+      "Nearly 90%",
+      "of farmers lack timely extension help",
+      "Nation Media / FAO"
+    ]
+  ],
+  "why_bottom": [
+    [
+      "Up to 50%",
+      "of a maize harvest lost to unchecked fall armyworm",
+      "FAO, 2025"
+    ],
+    [
+      "21–35%",
+      "maize and bean yields below average in dry areas",
+      "Kenya State of the Climate, 2025"
+    ],
+    [
+      "5.4M bags",
+      "maize shortfall Kenya expects in 2026",
+      "Nation Media, 2026"
+    ]
+  ]
+}
