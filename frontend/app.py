@@ -89,6 +89,7 @@ elif st.session_state["role"] == "officer":
     pages = {
         "Advisory": [
             st.Page("views/home.py", title="Dashboard", icon=":material/dashboard:", default=True),
+            st.Page("views/demo.py", title="Live demo", icon=":material/slideshow:"),
             st.Page("views/queue.py", title="Review queue", icon=":material/fact_check:"),
             st.Page("views/household.py", title="Farms", icon=":material/home_pin:"),
             st.Page("views/crop_calendar.py", title="Crop calendar", icon=":material/calendar_month:"),
@@ -149,8 +150,13 @@ with st.sidebar:
                  ("DeepLeaf · " + ("on" if ig["deepleaf"]["enabled"] else "off (no key)"), ig["deepleaf"]["enabled"]),
                  ("Voice calls · " + ("live" if ig["voice"]["channel"] != "SIMULATED" else "simulated"),
                   ig["voice"]["channel"] != "SIMULATED"),
-                 ("Weather · Open-Meteo" + (" + Visual Crossing" if "no key" not in w.get("secondary", "") else ""),
-                  bool(w.get("live")))]
+                 ("Weather · " + " + ".join(
+                     [n for n, on in (({"commercial": "Open-Meteo (paid)", "free_noncommercial":
+                                        "Open-Meteo (free, non-commercial)"}.get(w.get("open_meteo_licence"), ""),
+                                       w.get("open_meteo_licence") != "off"),
+                                      ("Visual Crossing", "no key" not in w.get("secondary", ""))) if on and n]
+                     or ["cached baseline"]),
+                  bool(w.get("live")) and w.get("open_meteo_licence") != "free_noncommercial")]
     except (api.ApiError, KeyError):
         pass
     st.markdown('<div class="cp-status"><b>System status</b>' + "".join(
@@ -160,4 +166,5 @@ with st.sidebar:
         st.caption("Online demo: the local AI models are off on free hosting, so drafts come from the fixed rules "
                    "and photos go to the officer without an AI suggestion. The full version runs on a laptop.")
 
+ui.flush_ai_toasts()      # token pop-ups from an AI action that was followed by a rerun
 nav.run()

@@ -8,7 +8,7 @@ PY := $(VENV)/bin/python
 export PYTHONPATH := $(CURDIR)/backend
 # Secrets (DeepLeaf, Africa's Talking) live in .env, which git ignores. Copy .env.example to .env and fill it in.
 -include .env
-export DEEPLEAF_API_KEY DEEPLEAF_BASE_URL DEEPLEAF_ID_SALT AT_USERNAME AT_API_KEY AT_VOICE_NUMBER VOICE_PUBLIC_URL VOICE_WEBHOOK_TOKEN AT_SAY_VOICE VOICE_SIM_DIGIT
+export ANTHROPIC_API_KEY CROP_PILOT_LLM_PROVIDER CROP_PILOT_ANTHROPIC_MODEL DEEPLEAF_API_KEY DEEPLEAF_BASE_URL DEEPLEAF_ID_SALT AT_USERNAME AT_API_KEY AT_VOICE_NUMBER VOICE_PUBLIC_URL VOICE_WEBHOOK_TOKEN AT_SAY_VOICE VOICE_SIM_DIGIT
 # The demo plays the phone company itself: simulated calls ring, get answered and pressed automatically.
 export VOICE_AUTO_SIMULATE ?= 1
 export OLLAMA_MODEL := $(MODEL)

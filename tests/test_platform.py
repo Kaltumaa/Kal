@@ -384,3 +384,41 @@ def test_demo_accounts_seed_one_login_per_role(temp_db, tmp_path, monkeypatch):
     text = (tmp_path / "demo_accounts.md").read_text()
     assert all(p in text for p in passwords.values())
     assert seed.seed() == {}                                     # re-running creates nothing new
+
+
+def test_one_email_can_be_farmer_and_officer(client):
+    """The same person may hold a farmer and an extension officer account under one e-mail; 'Sign in as' picks one."""
+    officer = {"role": "extension_officer", "email": "same@example.com", "password": PASSWORD,
+               "full_name": "Kaltuma Omar", "county": "Nairobi", "sub_county": "Dagoretti South"}
+    farmer = {"role": "farmer", "email": "same@example.com", "password": PASSWORD, "full_name": "Kaltuma Omar",
+              "county": "Nairobi", "sub_county": "Dagoretti South"}
+    assert client.post("/api/auth/register", json=officer).status_code == 201
+    assert client.post("/api/auth/register", json=farmer).status_code == 201
+    again = client.post("/api/auth/register", json=officer)
+    assert again.status_code == 400 and "this role" in again.json()["detail"]
+    both = client.post("/api/auth/login", json={"email": "same@example.com", "password": PASSWORD})
+    assert both.status_code == 401 and "more than one account" in both.json()["detail"]
+    for role in ("farmer", "extension_officer"):
+        r = client.post("/api/auth/login", json={"email": "SAME@example.com", "password": PASSWORD, "role": role})
+        assert r.status_code == 200 and r.json()["user"]["role"] == role
+    none = client.post("/api/auth/login", json={"email": "same@example.com", "password": PASSWORD,
+                                                "role": "institution"})
+    assert none.status_code == 401
+
+
+def test_old_users_table_with_unique_email_is_rebuilt(tmp_path):
+    from crop_pilot.database.init_db import SCHEMA, ensure_schema
+    old = SCHEMA.replace("email          TEXT NOT NULL COLLATE NOCASE,", "email          TEXT NOT NULL UNIQUE COLLATE NOCASE,")
+    old = old.replace(",\n    UNIQUE (email, role)", "")
+    assert "UNIQUE (email, role)" not in old.split("CREATE TABLE IF NOT EXISTS users")[1].split(");")[0]
+    conn = sqlite3.connect(tmp_path / "old.db")
+    conn.executescript(old)
+    conn.execute("INSERT INTO users (email, password_hash, full_name, role, county, sub_county, created_at) "
+                 "VALUES ('a@b.co', 'h', 'Ann Bee', 'extension_officer', 'Nairobi', 'Kibra', 'x')")
+    ensure_schema(conn)
+    conn.execute("INSERT INTO users (email, password_hash, full_name, role, county, sub_county, created_at) "
+                 "VALUES ('a@b.co', 'h', 'Ann Bee', 'farmer', 'Nairobi', 'Kibra', 'x')")
+    assert conn.execute("SELECT COUNT(*) FROM users WHERE email = 'A@B.CO'").fetchone()[0] == 2
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO users (email, password_hash, full_name, role, county, sub_county, created_at) "
+                     "VALUES ('a@b.co', 'h', 'Ann Bee', 'farmer', 'Nairobi', 'Kibra', 'x')")

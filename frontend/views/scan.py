@@ -8,6 +8,7 @@ dismisses it, with a note for the farmer. A confirmed pest becomes an alert the 
 from __future__ import annotations
 
 import base64
+from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 import streamlit as st
@@ -183,6 +184,16 @@ def farmer_page() -> None:
                             st.caption(p["officer_note"])
 
 
+def _new_photo_toasts(pending: list[dict]) -> None:
+    """Pop-up for each photo the AI checked in the last 30 minutes, once per session."""
+    seen = st.session_state.setdefault("photo_toasts_seen", set())
+    since = (datetime.now(timezone.utc) - timedelta(minutes=30)).isoformat()
+    for s in pending:
+        if s["id"] not in seen and (s.get("created_at") or "") >= since:
+            seen.add(s["id"])
+            ui.ai_toast(s.get("ai_usage"), f"Photo #{s['id']} checked by AI")
+
+
 def officer_page() -> None:
     ui.header("Identify plants, weeds, pests & sick plants", "Verify the photos farmers sent: check the AI's "
                                                             "suggestion, confirm or correct it, and send the farmer what "
@@ -197,6 +208,7 @@ def officer_page() -> None:
                + ("on" if dl["enabled"] else f"off ({dl['reason']})"))
     if not pending:
         st.info("No photos waiting for verification.", icon=":material/task_alt:")
+    _new_photo_toasts(pending)
     for g in api.scan_groups():
         group_review(g, {s["id"]: s for s in pending})
     for s in pending:
@@ -212,6 +224,7 @@ def officer_page() -> None:
                     st.markdown(f":gray-badge[Nyumba Kumi] Sent by lead farmer **{ui.farm_label(s['submitted_by'])}** "
                                 "for this neighbour, who has no smartphone.")
                 st.caption(f"AI description: {s['description'] or '—'}")
+                ui.ai_usage_line(s.get("ai_usage"), "this photo (vision checks + draft)")
                 classifier_box(s.get("classifier"))
                 deepleaf_box(s.get("cloud"))
                 draft_box(s.get("ai_draft"))

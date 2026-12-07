@@ -313,6 +313,25 @@ def test_rain_due_within_6_hours_holds_the_spray():
     assert any("wash off" in p for p in workflow.check_draft(draft, ev))
 
 
+def test_spray_has_a_lower_washout_limit_than_planting():
+    """30 mm in 72 h washes a spray off but is good sowing rain: spraying holds, planting does not."""
+    wet = rain(r72=config.SPRAY_WASHOUT_RAIN_72H_MM)
+    assert wet["spray_washout_risk"] and not wet["washout_risk"] and wet["planting_window"] == "OPEN"
+    d = agronomy.decide(PLOT, wet, {"top_threat": THREAT})
+    assert d["verdict"] == "HOLD" and d["rule"] == "R2d_spray_washout_hold" and "wash the spray off" in " ".join(d["reasons"])
+    assert d["title"] == "Heavy rain ahead: spray would wash off"
+    assert agronomy.decide(SOWING, wet, None)["verdict"] == "PLANT"              # same rain, sowing goes ahead
+    just_below = rain(r72=config.SPRAY_WASHOUT_RAIN_72H_MM - 1)
+    assert not just_below["spray_washout_risk"]
+    assert agronomy.decide(PLOT, just_below, {"top_threat": THREAT})["verdict"] == "SPRAY"
+    assert rain(r72=config.WASHOUT_RAIN_72H_MM)["spray_washout_risk"]           # a full washout also stops spraying
+    draft = {"verdict": "SPRAY", "sources": ["plots:X", "weather_cache:Y"], "farmer_message": "x"}
+    ev = {"plot": {}, "rain": wet, "pests": {"top_threat": THREAT}}
+    assert any("wash off" in p for p in workflow.check_draft(draft, ev))
+    kind, days, _ = workflow.plan_followup(d, {}, THREAT)
+    assert kind == "RECHECK_AFTER_RAIN" and days == 3
+
+
 def test_risk_window_means_scout_with_a_threshold_never_spray_ahead():
     d = agronomy.decide(PLOT, rain(), {"top_threat": None, "verified_alerts": []})
     text = " ".join(d["reasons"])

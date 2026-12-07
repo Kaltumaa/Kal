@@ -298,6 +298,19 @@ def assurance():
     return _req("GET", "/assurance")
 
 
+def integration_map(refresh: bool = False):
+    return _req("GET", "/assurance/integrations", params={"refresh": "true" if refresh else "false"}, timeout=60)
+
+
+def ai_usage(run_id: str | None = None):
+    """AI tokens for one piece of work (run_id), or {"features": [...]} for every feature that calls an AI."""
+    return _req("GET", "/ai-usage", params={"run_id": run_id} if run_id else None)
+
+
+def run_receipt(run_id: str | None = None):
+    return _req("GET", "/assurance/receipt", params={"run_id": run_id} if run_id else None)
+
+
 def sms_deliveries():
     return _req("GET", "/sms/deliveries")
 
@@ -366,8 +379,8 @@ def register(payload: dict):
     return _req("POST", "/api/auth/register", json=payload)
 
 
-def login(email: str, password: str):
-    return _req("POST", "/api/auth/login", json={"email": email, "password": password})
+def login(email: str, password: str, role: str | None = None):
+    return _req("POST", "/api/auth/login", json={"email": email, "password": password, "role": role})
 
 
 def me(token: str):

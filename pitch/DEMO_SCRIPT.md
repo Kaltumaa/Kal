@@ -1,7 +1,9 @@
-# TALO live demo script
+# TALO live demo script: built to answer the judges' questions
 
 **Where it goes:** right after **slide 3 (The solution)**, before **slide 4 (How it works)**.
 Slide 3 introduces the farmer and the officer, the demo shows them for real, and slide 4 becomes "what you just saw".
+
+Every step answers a question from the judging sheet, shown on screen, not just said.
 
 ## The whole 5 minutes (8 slides + demo)
 
@@ -24,54 +26,70 @@ Slide 3 introduces the farmer and the officer, the demo shows them for real, and
 
 ## 15 minutes before you go on (not on stage)
 
-Getting an AI draft ready takes **about 6 minutes** (rehearsed on the server on 16 Nov: 5 min 43 s for Grace), so start it before the pitch.
+An AI draft takes **about 6 minutes** on our server, so prepare it first.
 
-**Rehearsal result (16 Nov, on the server):** weather ✓ · AI draft ✓ (5 min 43 s) · officer signs ✓ · SMS sent through Africa's Talking ✓ · farmer's WhatsApp reply answered instantly ✓ · M-Pesa request ✓, with Safaricom's reply received ✓ ("no response from user", expected for the test number). Report: `evals/results/e2e-20261116T233207.md` on the server.
-
-1. Open **https://talo.52-45-15-139.sslip.io** in Chrome. Zoom to 125%.
-2. **Tab 1, officer:** sign in with the **officer** account from `data/my_logins.md` on the laptop.
-3. Go to **Farms** → choose **Grace Wanjiku (HH-DS-003, Mutuini)** → click **Draft new advice for this farm**. Leave it running.
-4. **Tab 2, institution:** sign in with the **institution** account from `data/my_logins.md` (use a second browser profile or a private window, so the two sign-ins don't clash). Open the payments section on **My officers**.
-5. **Tab 3:** open **simulator.africastalking.com** and launch a phone with **+254700000003** (Grace's number) so her SMS appears there.
-6. After ~8 minutes, check **Review queue**: Grace's draft should be waiting to be signed. **Don't sign it yet.**
-7. Turn off notifications. Close every other tab. Plug in the charger.
-8. Put tab 1 on the **Dashboard**. Hide the slides, ready to switch with one key.
-
-If the draft is not in the Review queue by the time you go on, use the backup plan at the bottom.
+1. Open **https://talo.52-45-15-139.sslip.io** in Chrome, signed in as the **officer** (`data/my_logins.md`). Zoom to 125%. Collapse the sidebar (the « arrow).
+2. **Review queue → One farm → Grace Wanjiku (HH-DS-003) → Draft advice.** Wait ~6 minutes. A pop-up shows its tokens when it is ready. **Don't sign it.**
+3. Open **Live demo** (second item in the menu). Under *Setup*, check the farmer is **Grace Wanjiku**. Click through steps 1–7 once, then press **Back** to step 1.
+4. Optional second tab: **simulator.africastalking.com** with a phone on **+254700000003**, to show the SMS landing.
+5. Turn off notifications, close everything else, plug in the charger.
 
 ---
 
-## On stage: click, then say (2 minutes)
+## On stage: the Live demo page (2 minutes)
 
-| # | Clicker does | Speaker says (plain words) | Time |
+Everything happens on **one page**. The clicker presses **Next**; the speaker reads the yellow **Say** box, which is on screen. Each step's headline is the judges' own question.
+
+| Step | On screen (live) | Judge question it answers | Time |
 |---|---|---|---|
-| 1 | Show **Dashboard** | "This is the officer's Monday morning. Every ward on one screen, and the farms in most danger are at the top." | 15 s |
-| 2 | **Review queue** → open **Grace Wanjiku** | "This is Grace. She has a basic phone, no internet. She reported holes in her young maize leaves. While we were talking, our assistant prepared advice for her." | 15 s |
-| 3 | Scroll through the evidence: weather, farm history, pests nearby, the rule | "Here's everything it checked: the rain forecast from two weather services, her farm's history, pests reported nearby. And here's the farming rule that decided. The AI gathered the facts; the rule made the call." | 20 s |
-| 4 | **Activity log** → filter to this run | "And here is every single step it took, recorded. If a weather service goes down, it switches to a backup and writes it here. Nothing is hidden." | 15 s |
-| 5 | Back to the draft → type the officer's **full name, exactly as on their account** + the suggested citation → **Sign** | "Now the officer reads it, and signs with her own name. Until this moment, nothing could be sent." | 15 s |
-| 6 | **Sent messages**, then the **Africa's Talking simulator** tab | "And Grace's SMS just went out, through the real SMS system, in test mode. On a basic phone. No internet needed." | 15 s |
-| 7 | **Institution tab** → pay by M-Pesa, phone **254708374149** | "And this is how the county pays us: M-Pesa. The real system, in test mode, so no real money moves. This is Safaricom's test number, with no phone behind it to type a PIN. In about 30 seconds Safaricom's server answers ours: 'no response from user'. That answer coming back is the real connection working." | 15 s |
-| 8 | **Sent messages** → WhatsApp → **Try it as a farmer** (phone +254700000003) → turn the laptop to the judges | "Would you like to try? Type what a farmer would send, like 'LOG WEEDING', or try to trick it. It answers straight away. This one is WhatsApp in test mode." | 10 s |
+| 1 · Meet the farmer | Grace's farm: crop, ward, basic phone, no internet | Named user | 10 s |
+| 2 · AI gathers facts | The numbered list of tools the agent chose, in order; the token line; "Decision: HOLD, made by the farming rule" | Agent chains several tools; why an agent; tokens per answer | 25 s |
+| 3 · Officer signs | The message, the citation and the officer's name → **Sign and send to Grace** (pressed live) | Human approval of consequential actions | 15 s |
+| 4 · Farmer's phone | A phone with Grace's SMS, sent through Africa's Talking (test mode) | Live end-to-end, two or more tools; basic phones | 10 s |
+| 5 · What it cost | Tokens, AI calls, time, KES for that exact advice, with the working | Tokens per answer; cost per outcome | 20 s |
+| 6 · What's real | Every system called live: Live / test mode / simulated / planned | Integration map | 15 s |
+| 7 · Your turn | **Turn the laptop round.** Judges tap a message (or type one, or try to trick it); the reply appears at once, with the WhatsApp phone | Unscripted input; safety | 25 s |
 
-Then switch back to the slides: **slide 4**, "What you just saw…"
+Then back to the slides: **slide 4**, "What you just saw…"
+
+**Running out of time?** Do 2, 3, 5 and 6.
+
+**M-Pesa (if asked "who pays?")**: switch to the institution's private window → *Farmers & payment* → M-Pesa with **254708374149** (see the cheat sheet).
+
+---
+
+## In Q&A: "Show me…" cheat sheet
+
+| Judge asks | Click | Say |
+|---|---|---|
+| "What's live and what's simulated?" | **AI assurance → What is connected right now → Check again** | "We just called every system. Here's the answer, live." |
+| "Tool-call log for that run?" | **Activity log** → Grace's run → *Technical details* | "Inputs, outputs, tokens and time for every call." |
+| "How many tokens, what did it cost?" | **AI assurance → What one advice cost** | Read the four numbers and the table. |
+| "Average and worst case?" | **AI assurance → Tokens per answer** (average and max across all runs) | "Average and worst, from every run on this server." |
+| "Where else does it use AI, and how much?" | **AI assurance → Every place TALO calls an AI** | "Advice agent, photo check, voice-call script, Kiswahili translation: each with its calls, failures and tokens, counted by the model itself. Each screen with AI output shows its own count: Review queue, Verify photos, Activity log." |
+| "What if a tool times out?" | **AI assurance → Recovered from failures**; **Sent messages → Manual backup form** | "Weather fails over to the second source, then the last good forecast. If the database fails, officers get a paper-form backup. Each recovery is logged. We test this in our evaluation, task 8." |
+| "Which actions need approval?" | **AI assurance → Human in charge** | "Sending advice, confirming a pest report, verifying a photo, closing an escalation. The database refuses anything unsigned." |
+| "Where are the keys?" | No click | "Only on our server, never in the browser. Payment callbacks must carry a secret token, or they're refused." |
+| "Is this a wrapper around ChatGPT?" | **AI assurance → Checks itself** (model vs rules) | "No. It's our own open model on our own server, it calls tools step by step, the rules can overrule it, and it says when it's unsure." |
+| "Can it check a photo?" | **Verify photos** → photo #1 (corn rust) | "The small local AI said insects. Our own trained classifiers said rust, 88% and 91%. The officer sees both and decides." |
+| "Try it on my farm" | **Farms → Draft new advice** | "This takes about 6 minutes on our server, so we'll come back to it." Show its receipt at the end. |
+| "What happens over SMS only?" | **Phone calls**, **Sent messages** | "Signed advice goes by SMS, or a Kiswahili voice call (simulated today). The farmer presses 1 or 2." |
 
 ---
 
 ## Do
 
-- Say **"test mode"** for SMS and M-Pesa, out loud, every time. Judges reward honesty.
-- Let the screen show the numbers (steps, tokens, time); read them off the screen.
-- Keep talking while the clicker clicks; never let the room sit in silence.
-- If a judge asks for a new farm: start a draft, say "this takes about 8 minutes on our current server, we'll show you after", and come back to it in Q&A.
+- Say **"test mode"** for SMS and M-Pesa, and **"simulated"** for WhatsApp and voice, out loud, every time.
+- Read numbers **off the screen**, never from memory.
+- Keep talking while the clicker clicks; never leave the room in silence.
 
 ## Don't
 
-- **Don't start a new draft and wait for it on stage.** It takes about 8 minutes.
+- **Don't start a new draft and wait for it on stage.** It takes about 6 minutes.
 - Don't sign the prepared draft before the demo.
 - Don't use a real phone number for M-Pesa. Only **254708374149**.
-- Don't say the AI "diagnoses" or "decides". Say: "it gathers the facts, the rules decide, the officer signs".
-- Don't quote PlantVillage's 99.5% as field accuracy: that is on lab photos. On real field photos, PlantDoc's test score is 65.7%.
+- Don't say the AI "diagnoses" or "decides". Say: it gathers the facts, the rules decide, the officer signs.
+- Don't quote PlantVillage's 99.5% as field accuracy (it's from lab photos). For field photos, the honest figure is PlantDoc's 65.7%.
 - Don't play a recording. The rules count that as a red flag.
 - Don't restart anything (`make stop`, `make run`) during the pitch.
 
@@ -79,22 +97,24 @@ Then switch back to the slides: **slide 4**, "What you just saw…"
 
 | Problem | What to do and say |
 |---|---|
-| The website won't load | Switch to the laptop copy (`make run` beforehand, signed in, on `http://127.0.0.1:8501`). Say: "Let me switch to our local copy." |
-| The draft isn't ready | Open the **Activity log** of the earlier run and walk through its steps instead. Say: "It's still working. Here's a run from earlier today, every step recorded." |
-| The SMS doesn't show | Open **Sent messages**: "It's recorded and retried. A failed send never undoes the officer's signature." |
+| The website won't load | Switch to the laptop copy (`make run` beforehand, signed in, on `http://127.0.0.1:8501`): "Let me switch to our local copy." |
+| The draft isn't ready | **AI assurance → What one advice cost**, pick the earlier run (rehearsal), and walk its receipt and Activity log: "It's still working. Here's a full run from earlier, every step recorded." |
+| The SMS doesn't show | **Sent messages**: "It's recorded and retried. A failed send never undoes the officer's signature." |
+| The live check shows something **Failed now** | Say it: "That's the honest live answer: that service is down right now, and the app falls back." Judges reward honesty. |
 | M-Pesa fails | "It's a test system; the failure is recorded." Move on. |
 | The AI is down | The app writes a template message instead. Show it: "If the AI fails, it falls back safely and says so." |
-| Running out of time | Skip steps 7 and 8. Steps 1, 3, 5 and 6 matter most: the evidence, the signature, the SMS. |
 
 ---
 
+## Rehearsal result (16 Nov, on the server)
+
+Weather ✓ · AI draft ✓ (5 min 43 s) · officer signs ✓ · SMS sent through Africa's Talking ✓ · farmer's WhatsApp reply answered instantly ✓ · M-Pesa request ✓, with Safaricom's reply received ✓ ("no response from user", expected for the test number).
+Receipt for that run: **29,361 tokens, 10 AI calls, 11 tool calls, 5.7 min, $0.041 (KES 5.30)** = server time $0.029 + SMS KES 1.60. At pilot volume: about **$0.12 (KES 16)** per advisory.
+
 ## Small fixes to your 8-slide deck before the pitch
 
-The judges could catch these. Your call:
-
-1. **Slide 4** still says **"Live demo →"** at the bottom right, but the demo now comes *before* it. Change it to "What you just saw", or delete it.
-2. **Slide 6:** "KES 22.34 cost to serve · 55% margin" and the revenue chart (KES 900M in Year 3) can't be traced to our records. Our measured cost is **about KES 16 per advice**, with a loss at pilot size on the current server. If asked, say the measured number.
-3. **Slide 7:** "600k farmers in months 7–12" and "1.8M farmers, ~KES 492M profit in Year 3" are bold claims with no evidence yet. Be ready to call them targets, not results.
-4. **Slide 2:** the typos "framers" and "Farmring", "each years", and the source "Kamwoyka Times", which judges may not be able to check.
-5. **Slide 3:** "Scan built on open PlantVillage data" is now true: our own PlantVillage and PlantDoc models are connected to the photo check, as a second opinion for the officer (it never decides). Optional demo moment: open **Verify photos** → photo #1 (corn rust). The small local AI said "insects"; our classifier said Common rust 88% / 91%. The officer sees both and decides.
-6. **Slide 5:** typos "Famer" and "intergrated". **Slide 7:** "A access".
+1. **Slide 4** still says **"Live demo →"**, but the demo now comes before it. Change it to "What you just saw", or delete it.
+2. **Slide 6:** "KES 22.34 cost to serve · 55% margin" and the revenue chart can't be traced to our records. The receipt on screen says **about KES 16 per advice at pilot volume**. If asked, use that number.
+3. **Slide 7:** "600k farmers in months 7–12" and "1.8M farmers, ~KES 492M profit" are targets, not results. Call them that.
+4. **Slide 2:** the typos "framers" and "Farmring", "each years", and the source "Kamwoyka Times".
+5. **Slide 5:** "Famer", "intergrated". **Slide 7:** "A access".

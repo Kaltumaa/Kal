@@ -15,6 +15,78 @@ except api.ApiError as exc:
     st.error(str(exc.detail))
     st.stop()
 
+STATE = {"LIVE": ("Live", "green"), "SANDBOX": ("Live · test mode", "orange"),
+         "SIMULATED": ("Simulated", "gray"), "FAILED": ("Failed now", "red"), "PLANNED": ("Planned", "violet")}
+
+with ui.section():
+    top = st.columns([3, 1], vertical_alignment="bottom")
+    top[0].subheader("What is connected right now")
+    refresh = top[1].button("Check again", icon=":material/refresh:", width="stretch",
+                            help="Makes one harmless real call to every system (about 10 seconds)")
+    try:
+        im = api.integration_map(refresh)
+        for r in im["systems"]:
+            label, colour = STATE.get(r["state"], (r["state"], "gray"))
+            c1, c2, c3 = st.columns([1.3, 1.6, 3.4], vertical_alignment="center")
+            c1.markdown(f"**{r['name']}**")
+            c2.markdown(f":{colour}-badge[{label}]")
+            c3.caption(f"{r['purpose']} · {r['detail']}")
+        st.caption(f"Checked {im['checked_at'][11:16]} by calling each system once. Live = real service; "
+                   "test mode = the real service on a test account (no real money or messages); simulated = our code "
+                   "is written but no keys yet; planned = not built.")
+    except api.ApiError as exc:
+        st.warning(f"Live check unavailable: {exc.detail}")
+
+try:
+    rc = api.run_receipt(st.session_state.get("receipt_run"))
+except api.ApiError as exc:
+    rc = {"runs": [], "receipt": None, "recoveries": []}
+    st.warning(f"Run receipt unavailable: {exc.detail}")
+with ui.section():
+    st.subheader("What one advice cost: the run you just watched")
+    runs = rc["runs"]
+    if runs:
+        opts = {r["run_id"]: f"{ui.farm_label(r['household_id'])} · {r['status'].replace('_', ' ').lower()} · "
+                             f"{r['created_at'][11:16]}" for r in runs}
+        cur = st.session_state.get("receipt_run") or runs[0]["run_id"]
+        pick = st.selectbox("Run", list(opts), index=list(opts).index(cur) if cur in opts else 0,
+                            format_func=opts.get, label_visibility="collapsed")
+        if pick != cur:
+            st.session_state["receipt_run"] = pick
+            st.rerun()
+    r = rc["receipt"]
+    if not r:
+        st.info("No AI run yet. Draft advice from Farms and its receipt appears here.", icon=":material/receipt:")
+    else:
+        m = st.columns(4)
+        m[0].metric("Tokens", f"{r['tokens']:,}", help="Prompt + answer tokens counted by the model for this run")
+        m[1].metric("AI model calls", r["model_calls"], delta=f"{r['tool_calls']} tool calls", delta_color="off",
+                    help="Calls the model answered. "
+                         + (f"{r['failed_model_calls']} failed and used the fallback (0 tokens)."
+                            if r.get("failed_model_calls") else "None failed."))
+        m[2].metric("Time", f"{r['seconds'] / 60:.1f} min", delta=f"model {r['model_seconds'] / 60:.1f} min",
+                    delta_color="off")
+        m[3].metric("Cost of this run", f"${r['total_usd']:.3f}", delta=f"KES {r['total_kes']:.2f}", delta_color="off")
+        st.dataframe([{"Item": x["item"], "How it is worked out": x["how"], "USD": f"${x['usd']:.4f}"}
+                      for x in r["lines"]], hide_index=True, width="stretch")
+        st.caption(r["pilot_note"].replace("$", r"\$") + f" Run {r['run_id']}: every step is in the Activity log.")
+
+with ui.section():
+    st.subheader("Every place TALO calls an AI")
+    try:
+        feats = api.ai_usage()["features"]
+    except api.ApiError:
+        feats = []
+    if feats:
+        st.dataframe([{"Where the AI is used": f["feature"], "Times used": f["runs"], "AI calls": f["calls"],
+                       "Failed (fallback)": f["failed"], "Tokens, total": f"{f['tokens']:,}",
+                       "Tokens per use": f"{f['avg_tokens']:,}", "Most in one use": f"{f['max_tokens']:,}",
+                       "Model": ", ".join(f["models"]) or "—"} for f in feats], hide_index=True, width="stretch")
+        total = sum(f["tokens"] for f in feats)
+        st.caption(f"{total:,} tokens in all, each counted by the model itself. A call the AI never answered counts "
+                   "as failed with 0 tokens. Every screen that shows AI output shows its own count (Review queue, "
+                   "Verify photos, Activity log).")
+
 hg, hon, mv = a["human_gate"], a["honesty"], a["model_vs_rules"]
 c = st.columns(4)
 c[0].metric("Advice drafts", a["drafts"], help="Every draft the agent has written")
@@ -30,6 +102,11 @@ if not a["drafts"]:
 tk = a["tokens"]
 with ui.section():
     st.subheader("Tokens per answer (from the logs)")
+    if tk["runs"] and not tk["runs_with_model"]:
+        st.warning(f"None of the {tk['runs']} drafts on this computer got an answer from the AI model "
+                   f"({tk['model']}), so they were written from the fixed rules and used 0 tokens. Check that Ollama "
+                   f"is running and has the model (`ollama pull {tk['model']}`), then draft again.",
+                   icon=":material/cloud_off:")
     t = st.columns(4)
     t[0].metric("Model", tk["model"], help="Runs locally in Ollama: no per-token bill")
     t[1].metric("Tokens per answer", f"{tk['avg_tokens']:,}", delta=f"max {tk['max_tokens']:,}", delta_color="off",
@@ -77,6 +154,15 @@ with right:
 - The AI model runs **on this computer** (Ollama): farmer data is not sent to a cloud AI
 - Photos sent for a second opinion are stripped of GPS, with a hashed farmer id
 """)
+if rc.get("recoveries"):
+    with ui.section():
+        st.subheader("When something broke, what it did")
+        for x in rc["recoveries"]:
+            used = f" → used {x['degraded_source']}" if x.get("degraded_source") else ""
+            st.markdown(f"<span class='cp-muted'>{x['ts'][:16].replace('T', ' ')} · {x['component']}</span>  \n"
+                        f"{x['failure'][:140]} → **{x['recovery_action']}**{used}"
+                        + (f" ({x['attempts']} tries)" if (x.get('attempts') or 1) > 1 else ""),
+                        unsafe_allow_html=True)
 if a["recent_uncertain"]:
     with ui.section():
         st.subheader("Latest times it asked for help")

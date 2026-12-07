@@ -60,7 +60,7 @@ def _clean_jpeg(raw: bytes) -> bytes:
     return out.getvalue()
 
 
-def classify(raw: bytes) -> list[dict] | None:
+def classify(raw: bytes, run_id: str | None = None) -> list[dict] | None:
     """Each configured model's top answers for the officer, or None when the classifier is off. Never raises."""
     if not status()["enabled"]:
         return None
@@ -70,10 +70,10 @@ def classify(raw: bytes) -> list[dict] | None:
         return [{"provider": PROVIDER, "model": m, "note": MODEL_NOTES.get(m, ""), "status": "error", "label": None,
                  "confidence": None, "top": [], "error": f"Photo could not be prepared: {str(exc)[:120]}"}
                 for m in models()]
-    return [_one(jpeg, m) for m in models()]
+    return [_one(jpeg, m, run_id) for m in models()]
 
 
-def _one(jpeg: bytes, model: str) -> dict:
+def _one(jpeg: bytes, model: str, run_id: str | None = None) -> dict:
     raw = jpeg
     out = {"provider": PROVIDER, "model": model, "note": MODEL_NOTES.get(model, ""), "status": "ok",
            "prediction": None, "label": None, "confidence": None, "top": [], "error": None}
@@ -98,7 +98,7 @@ def _one(jpeg: bytes, model: str) -> dict:
     except Exception as exc:  # noqa: BLE001 - network, model not ready, bad JSON: the local scan still stands
         out |= {"status": "error", "error": f"Classifier unavailable: {type(exc).__name__}: {str(exc)[:160]}"}
     latency = (time.perf_counter() - started) * 1000
-    telemetry.record(f"classifier-{int(time.time() * 1000)}", PROVIDER, f"predict:{model}", {"bytes": len(raw)},
+    telemetry.record(run_id or f"classifier-{int(time.time() * 1000)}", PROVIDER, f"predict:{model}", {"bytes": len(raw)},
                      {k: out[k] for k in ("status", "label", "confidence", "error")}, latency_ms=latency,
                      status="ok" if out["status"] == "ok" else "error")
     return out | {"latency_ms": round(latency)}

@@ -58,6 +58,10 @@ def activity_log() -> None:
     pick = st.selectbox("Show", ["Everything"] + list(runs), format_func=lambda k: k if k == "Everything" else runs[k])
     if pick != "Everything":
         df = df[df["run_id"] == pick]
+        try:
+            ui.ai_usage_line(api.ai_usage(pick), "this run")
+        except api.ApiError:
+            pass
     m = st.columns(4)
     m[0].metric("Steps logged", len(df))
     m[1].metric("Tool calls (MCP)", int(df["server"].isin(["crop-pilot", "filesystem"]).sum()))

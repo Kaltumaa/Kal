@@ -260,7 +260,7 @@ with st.expander("All rainfall numbers", icon=":material/table:"):
                  column_config={"Spray score": st.column_config.ProgressColumn("Spray score", min_value=0,
                                                                                max_value=100, format="%d")})
     st.caption("Live forecasts from Open-Meteo and Visual Crossing; where they differ the more cautious number is used. "
-               "A spray score below 40 means do not spray.")
+               "A spray score below 40 means do not spray. Weather data by Open-Meteo.com (CC BY 4.0) and Visual Crossing.")
     if st.button("Refresh live forecast", icon=":material/refresh:"):
         with st.spinner("Asking Open-Meteo and Visual Crossing…"):
             try:

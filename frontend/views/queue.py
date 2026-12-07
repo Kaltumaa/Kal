@@ -58,6 +58,7 @@ def detail(adv: dict) -> None:
                 with st.spinner("Re-drafting with the new forecast… (1–3 min on CPU)"):
                     try:
                         res = api.run_agent(adv["household_id"], "Re-run: rainfall forecast changed")
+                        ui.queue_ai_toast(res.get("ai_usage"), "AI used for the new draft")
                         st.session_state["select_advisory"] = res["advisory"].get("advisory_id")
                         st.rerun()
                     except api.ApiError as exc:
@@ -80,6 +81,7 @@ def detail(adv: dict) -> None:
             m[3].metric("Crop pest risk", f'{threat["distance_km"]} km' if threat else "None",
                         threat["pest"] if threat else None, delta_color="off")
 
+        ui.ai_usage_line(adv.get("ai_usage"), "this draft")
         view = st.segmented_control("View", ["Message & send", "Farm & plot history", "Evidence", "Agent steps"],
                                     default="Message & send", key=f"view-{adv['id']}", label_visibility="collapsed")
         if view == "Farm & plot history":
@@ -220,6 +222,8 @@ with ui.section():
             with st.spinner("Drafting for every farm in the ward… (1–3 min each on CPU)"):
                 try:
                     st.session_state["last_ward"] = api.run_ward(ward)
+                    ui.queue_ai_toast(st.session_state["last_ward"].get("ai_usage"),
+                                      f"AI used for {st.session_state['last_ward']['households']} ward drafts")
                     st.rerun()
                 except api.ApiError as exc:
                     st.error(str(exc.detail))
@@ -229,6 +233,7 @@ with ui.section():
             with st.spinner("Gathering plot, rainfall and pest evidence… (1–3 min on CPU)"):
                 try:
                     res = api.run_agent(hid, "")
+                    ui.queue_ai_toast(res.get("ai_usage"), "AI used for this draft")
                     st.session_state["select_advisory"] = res["advisory"].get("advisory_id")
                     st.rerun()
                 except api.ApiError as exc:

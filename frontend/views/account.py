@@ -47,11 +47,14 @@ def _signed_in(u: dict) -> None:
 
 def _sign_in_form() -> None:
     with st.form("sign-in"):
+        role = st.segmented_control("Sign in as", list(auth.ROLE_LABEL), format_func=auth.ROLE_LABEL.get,
+                                    help="Needed only if your e-mail has more than one account, "
+                                         "for example a farmer and an extension officer account.")
         email = st.text_input("E-mail")
         password = st.text_input("Password", type="password")
         if st.form_submit_button("Sign in", type="primary", width="stretch"):
             try:
-                auth.sign_in(api.login(email, password))
+                auth.sign_in(api.login(email, password, role))
                 st.rerun()
             except api.ApiError as exc:
                 auth.show_error(exc)

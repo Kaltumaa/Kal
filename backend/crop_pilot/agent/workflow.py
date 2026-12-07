@@ -228,7 +228,7 @@ async def data_gatherer_node(state: RunState) -> dict:
                                   "tool_calls": [c.get("function", {}).get("name") for c in msg.get("tool_calls") or []]},
                                  latency_ms=reply["latency_ms"], token_count=reply["tokens"])
                 messages.append({"role": "assistant", "content": msg.get("content", ""),
-                                 "tool_calls": msg.get("tool_calls") or []})
+                                 "tool_calls": msg.get("tool_calls") or [], "raw": msg.get("raw")})
                 calls = msg.get("tool_calls") or []
                 if not calls:
                     break
@@ -363,6 +363,8 @@ HOLD_REASONS = {
                      "morning once the wind drops.",
     "R2c_rain_soon_hold": "Rain is due within 6 hours and would wash the spray off. Spray when 6 dry hours are "
                           "forecast.",
+    "R2d_spray_washout_hold": "Heavy rain is expected in the next 3 days and would wash the spray off. Keep checking "
+                              "your crop and spray once the rain has passed.",
     "R6c_risk_window": "Your crop is at the stage pests attack most. Check 20 plants twice a week and tell your officer "
                        "if many have fresh damage. Do not spray yet.",
     "R4b_clear_weeds_first": "Clear the weeds first: they take the moisture your seed needs. Then plant.",
@@ -381,6 +383,8 @@ SW_HOLD_REASONS = {
                      "mapema upepo ukipungua.",
     "R2c_rain_soon_hold": "Mvua inatarajiwa ndani ya saa 6 na itaosha dawa. Nyunyiza wakati saa 6 bila mvua "
                           "zinatabiriwa.",
+    "R2d_spray_washout_hold": "Mvua kubwa inatarajiwa ndani ya siku 3 na itaosha dawa. Endelea kukagua mimea yako na "
+                              "unyunyize mvua ikishapita.",
     "R6c_risk_window": "Mmea wako uko katika hatua ambayo wadudu hushambulia zaidi. Kagua mimea 20 mara mbili kwa wiki "
                        "na umjulishe afisa ukiona uharibifu mpya kwa mingi. Usinyunyize dawa bado.",
     "R4b_clear_weeds_first": "Palilia kwanza: magugu yanachukua unyevu ambao mbegu zinahitaji. Kisha panda.",
@@ -557,6 +561,7 @@ def _llm_evidence_view(plot: dict, rain: dict | None, pests: dict | None, refs: 
                                                "days_since_planting", "growth_stage", "slope", "soil", "intercrop")},
         "rainfall": {k: (rain or {}).get(k) for k in ("rain_24h_mm", "rain_72h_mm", "rain_7d_mm", "storm_risk",
                                                       "spray_safety_index", "spray_band", "washout_risk",
+                                                      "spray_washout_risk",
                                                       "planting_window")},
         "pest_threat": (pests or {}).get("top_threat"),
         "plot_history_rotation": rotation_note,
@@ -568,7 +573,8 @@ def _llm_evidence_view(plot: dict, rain: dict | None, pests: dict | None, refs: 
 async def _llm_compose(run_id: str, view: dict) -> dict | None:
     system = ("You are an agronomy assistant drafting advice for an extension officer to review. Decide ONE "
               "verdict: PLANT, SPRAY or HOLD. Rules: never SPRAY or PLANT when washout_risk is true or "
-              "spray_band is UNSAFE; SPRAY when a verified pest_threat is present and weather allows; PLANT only "
+              "spray_band is UNSAFE; never SPRAY when spray_washout_risk is true; SPRAY when a verified "
+              "pest_threat is present and weather allows; PLANT only "
               "for a crop at PRE_PLANTING when planting_window is OPEN; otherwise HOLD. Respond as JSON with keys "
               "verdict, rationale (max 70 words, for the officer, cite the numbers), farmer_message (max 300 "
               "characters, plain English, for an SMS to the farmer, in everyday words: write 'it is not yet time "
@@ -604,6 +610,8 @@ def plan_followup(decision: dict, pattern: dict, threat: dict | None) -> tuple[s
         return "RECHECK_AFTER_RAIN", 3, "Re-check the spraying and planting window once the heavy rain has passed."
     if rule == "R2c_rain_soon_hold":
         return "RECHECK_AFTER_RAIN", 1, "Re-check tomorrow for a 6-hour dry window, then spray."
+    if rule == "R2d_spray_washout_hold":
+        return "RECHECK_AFTER_RAIN", 3, "Re-check once the heavy rain has passed, then spray."
     if rule == "R6c_risk_window":
         return "RESCOUT", 3, "Check the farmer's scouting in 3 days: the crop is in a pest risk window."
     if rule == "R2b_wind_hold":
@@ -855,6 +863,8 @@ def check_draft(draft: dict, evidence: dict) -> list[str]:
         # Most stringent signal wins: a washout or unsafe-spray reading only allows HOLD.
         if rain and (rain.get("washout_risk") or rain.get("spray_band") == "UNSAFE"):
             problems.append(f"{verdict} is less cautious than the rainfall signal (washout/unsafe): only HOLD is allowed")
+        if verdict == "SPRAY" and rain and rain.get("spray_washout_risk"):
+            problems.append("SPRAY with heavy rain forecast over 72 h: the spray would wash off, only HOLD is allowed")
         if not any(s.startswith("plots:") for s in sources) or not any(s.startswith("weather_cache:") for s in sources):
             problems.append("verdict is missing its plot or rainfall source")
     if verdict == "SPRAY" and rain and rain.get("rain_soon"):

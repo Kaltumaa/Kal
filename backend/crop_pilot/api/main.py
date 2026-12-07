@@ -8,6 +8,7 @@ import base64
 import binascii
 import json
 import logging
+import os
 import shutil
 import time
 from contextlib import asynccontextmanager
@@ -66,6 +67,9 @@ async def lifespan(app: FastAPI):
     except Exception:  # noqa: BLE001
         pass
     _refresh_weather_in_background()
+    if "PYTEST_CURRENT_TEST" not in os.environ:     # no outside calls in tests
+        from crop_pilot.core import demo_evidence
+        demo_evidence.warm()        # so the AI assurance page opens instantly
     async with AsyncSqliteSaver.from_conn_string(str(config.CHECKPOINT_DB_PATH)) as saver:
         app.state.graph = build_graph(saver)
         yield
@@ -153,9 +157,12 @@ def farms(request: Request):
 async def create_run(req: RunRequest):
     _require_db()
     try:
-        return await start_run(app.state.graph, req.household_id, req.officer_note)
+        res = await start_run(app.state.graph, req.household_id, req.officer_note)
     except DatabaseUnavailable as exc:
         raise HTTPException(503, detail={"error": "database_unavailable", "detail": str(exc)[:200]})
+    from crop_pilot.core import ai_usage
+    res["ai_usage"] = ai_usage.for_run(res.get("run_id"))    # tokens and AI calls this draft took
+    return res
 
 
 @app.post("/wards/{zone_id}/runs")
@@ -180,13 +187,25 @@ async def run_ward(zone_id: str):
     total = round(time.perf_counter() - started, 1)
     telemetry.record(f"ward-{zone}-{int(time.time())}", "graph", "ward_batch", {"zone_id": zone, "households": members},
                      {"results": results, "total_s": total}, latency_ms=total * 1000)
-    return {"zone_id": zone, "households": len(members), "total_s": total, "results": results}
+    from crop_pilot.core import ai_usage
+    usage = ai_usage.for_runs([r["run_id"] for r in results if r.get("run_id")])
+    for r in results:
+        r["ai_usage"] = usage.get(r.get("run_id"))
+    total_usage = {k: sum(u[k] for u in usage.values()) for k in ("tokens", "calls", "failed", "model_seconds")}
+    total_usage["models"] = sorted({m for u in usage.values() for m in u["models"]})
+    return {"zone_id": zone, "households": len(members), "total_s": total, "results": results,
+            "ai_usage": total_usage}
 
 
 @app.get("/advisories")
 def advisories(status: str | None = Query(None, pattern="^(PENDING_REVIEW|SECURITY_LOCK|NEEDS_DATA|APPROVED|REJECTED)$")):
     _require_db()
-    return approval.list_advisories(status)
+    rows = approval.list_advisories(status)
+    from crop_pilot.core import ai_usage
+    usage = ai_usage.for_runs([r.get("run_id") for r in rows])
+    for r in rows:
+        r["ai_usage"] = usage.get(r.get("run_id"))     # tokens, calls and failures of the AI that drafted it
+    return rows
 
 
 @app.post("/advisories/{advisory_id}/approve")
@@ -619,6 +638,30 @@ def ai_assurance():
     _require_db()
     from crop_pilot.core import assurance
     return assurance.summary()
+
+
+@app.get("/ai-usage")
+def ai_usage_report(run_id: str | None = None):
+    """AI tokens used: for one piece of work (run_id), or for every feature that calls an AI."""
+    _require_db()
+    from crop_pilot.core import ai_usage
+    return ai_usage.for_run(run_id) if run_id else {"features": ai_usage.by_feature()}
+
+
+@app.get("/assurance/integrations")
+def assurance_integrations(refresh: bool = False):
+    """What is connected right now: one harmless real call per system (cached 2 minutes), plus planned systems."""
+    from crop_pilot.core import demo_evidence
+    return demo_evidence.integration_map(refresh)
+
+
+@app.get("/assurance/receipt")
+def assurance_receipt(run_id: str | None = None):
+    """The cost of one completed advisory with the working shown, and the runs it can be shown for."""
+    _require_db()
+    from crop_pilot.core import demo_evidence
+    return {"runs": demo_evidence.recent_runs(), "receipt": demo_evidence.receipt(run_id),
+            "recoveries": demo_evidence.recoveries()}
 
 
 @app.get("/sms/deliveries")

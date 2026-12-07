@@ -165,7 +165,9 @@ async def one_run(task_id: int, workdir: Path) -> dict:
     r = await start_run(graph, hid, note)
     calls = _calls(r["run_id"])
     checks = check(r)
+    draft = next(iter(approval.list_advisories()), {})
     return {
+        "texts": {k: draft.get(k) for k in ("farmer_message", "farmer_message_sw", "rationale")},
         "task": task_id, "run_id": r["run_id"], "passed": all(ok for _, ok in checks), "checks": checks,
         "status": r["advisory"].get("status"), "verdict": r["advisory"].get("verdict"),
         "model_verdict": next((a["model_verdict"] for a in approval.list_advisories()), None),
@@ -239,7 +241,7 @@ async def main() -> None:
             print(f"task {tid} run {i + 1}: {'PASS' if res['passed'] else 'FAIL'} "
                   f"{res.get('status', '')}/{res.get('verdict', '')} {res['elapsed_s']}s "
                   f"{[n for n, ok in res['checks'] if not ok]}", flush=True)
-    meta = {"timestamp": datetime.now().isoformat(timespec="seconds"), "model": config.OLLAMA_MODEL, "llm": llm_on,
+    meta = {"timestamp": datetime.now().isoformat(timespec="seconds"), "model": llm.model_name(), "llm": llm_on,
             "runs": args.runs, "today": os.environ["CROP_PILOT_TODAY"],
             "machine": f"{os.uname().sysname} {os.uname().machine}, CPU-only"}
     stamp = meta["timestamp"].replace(":", "")

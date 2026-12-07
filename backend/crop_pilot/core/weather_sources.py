@@ -1,4 +1,6 @@
-"""Dual-source live weather for a ward's GPS point: Open-Meteo (primary, keyless) and Visual Crossing (secondary).
+"""Dual-source live weather for a ward's GPS point: Open-Meteo (primary) and Visual Crossing (secondary).
+
+Open-Meteo's free API is non-commercial only: commercial use needs OPEN_METEO_API_KEY (see config.open_meteo_licence).
 
 Both are asked, each with retries. Their 7-day hourly forecasts are reduced to the numbers the spray and planting
 rules use (rain over 24 h / 72 h / 7 days, rain probability, humidity, wind, hours until the next rain) and then
@@ -36,8 +38,15 @@ class ProviderError(RuntimeError):
     pass
 
 
+OPEN_METEO_LICENCE_LABEL = {"commercial": "Open-Meteo (paid plan)",
+                            "free_noncommercial": "Open-Meteo (free plan: non-commercial use only)",
+                            "off": "Open-Meteo (off: commercial use needs OPEN_METEO_API_KEY)"}
+
+
 def status() -> dict:
-    return {"live": config.LIVE_WEATHER, "primary": "Open-Meteo (keyless)",
+    licence = config.open_meteo_licence()
+    return {"live": config.LIVE_WEATHER, "primary": OPEN_METEO_LICENCE_LABEL[licence], "open_meteo_licence": licence,
+            "attribution": config.OPEN_METEO_ATTRIBUTION if licence != "off" else None,
             "secondary": "Visual Crossing" + ("" if config.VISUAL_CROSSING_API_KEY else " (no key: off)")}
 
 
@@ -50,8 +59,10 @@ def fetch_open_meteo(lat: float, lon: float, client: httpx.Client | None = None)
     params = {"latitude": round(lat, 4), "longitude": round(lon, 4), "timezone": "Africa/Nairobi", "forecast_days": 7,
               "hourly": "precipitation,precipitation_probability,relative_humidity_2m,wind_speed_10m",
               "wind_speed_unit": "kmh"}
+    if config.open_meteo_licence() == "off":
+        raise ProviderError("free Open-Meteo API is non-commercial: set OPEN_METEO_API_KEY (paid plan)")
     with (client or httpx.Client(timeout=config.WEATHER_TIMEOUT_S)) as c:
-        r = c.get(config.OPEN_METEO_URL, params=params)
+        r = c.get(config.open_meteo_url(), params=config.open_meteo_params(params))
     if r.status_code != 200:
         raise ProviderError(f"Open-Meteo HTTP {r.status_code}")
     h = r.json().get("hourly") or {}
@@ -226,6 +237,9 @@ def dual_forecast(zone_id: str | None = None, lat: float | None = None, lon: flo
         for name, fetch in (fetchers or _provider_fetchers()).items():
             if name == SECONDARY and fetchers is None and not config.VISUAL_CROSSING_API_KEY:
                 errors[name] = "not configured (VISUAL_CROSSING_API_KEY empty)"
+                continue
+            if name == PRIMARY and fetchers is None and config.open_meteo_licence() == "off":
+                errors[name] = "not configured (commercial use needs OPEN_METEO_API_KEY)"
                 continue
             try:
                 raw, used, errs = with_retry(lambda f=fetch: f(lat, lon), attempts=config.WEATHER_RETRIES,

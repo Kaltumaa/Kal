@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS institutions (
 -- institution, which can then see their work. Lead Farmers belong to an institution.
 CREATE TABLE IF NOT EXISTS users (
     id             INTEGER PRIMARY KEY AUTOINCREMENT,
-    email          TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    email          TEXT NOT NULL COLLATE NOCASE,   -- one account per e-mail PER ROLE (UNIQUE below)
     password_hash  TEXT NOT NULL,
     full_name      TEXT NOT NULL,
     role           TEXT NOT NULL CHECK (role IN ('farmer','extension_officer','institution')),
@@ -87,7 +87,8 @@ CREATE TABLE IF NOT EXISTS users (
     CHECK (role != 'extension_officer' OR (county IS NOT NULL AND sub_county IS NOT NULL)),
     CHECK (role != 'institution' OR institution_id IS NOT NULL),
     CHECK (is_lead_farmer = 0 OR (household_id IS NOT NULL AND institution_id IS NOT NULL
-                                  AND sub_county IS NOT NULL))
+                                  AND sub_county IS NOT NULL)),
+    UNIQUE (email, role)              -- the same person may hold a farmer and an officer account
 );
 
 -- Service tiers an institution pays for: per-officer seats or whole sub-county seats.
@@ -450,7 +451,9 @@ def migrate_legacy(conn: sqlite3.Connection) -> None:
     # users: officers no longer need an institution (independent officers). Rebuild to drop that CHECK; ensure_schema
     # creates the new table and copies the rows back.
     row = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
-    if row and "institution_id IS NOT NULL AND county" in " ".join(row[0].split()):
+    # users: one account per e-mail became one per e-mail and role (same rebuild path).
+    if row and ("institution_id IS NOT NULL AND county" in " ".join(row[0].split())
+                or "UNIQUE (email, role)" not in row[0]):
         conn.execute("PRAGMA legacy_alter_table = ON")      # escalations keep pointing at `users`
         conn.execute("ALTER TABLE users RENAME TO users_old")
         conn.execute("PRAGMA legacy_alter_table = OFF")

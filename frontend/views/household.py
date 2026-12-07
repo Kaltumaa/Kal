@@ -20,6 +20,7 @@ if officer:
                 res = api.run_agent(hid, "")
                 st.toast(f"Draft ready: {res['advisory'].get('verdict') or 'no advice'}. Review it below.",
                          icon=":material/check:")
+                ui.ai_toast(res.get("ai_usage"), "AI used for this draft")
             except api.ApiError as exc:
                 st.error(str(exc.detail))
 else:
@@ -168,7 +169,7 @@ if not officer:
                                     "Normal (mm)": d["normal_mm"]} for d in pat["dekads"]]).set_index("Period"),
                      stack=False, color=["#2F6417", "#E8E8E2"], height=220)
     st.caption("Rain forecasts: live from Open-Meteo and Visual Crossing. 10-day pattern: CHIRPS-style data "
-               "(synthetic for this demo).")
+               "(synthetic for this demo). Weather data by Open-Meteo.com (CC BY 4.0) and Visual Crossing.")
 
     sent = [a for a in p["advisories"] if a["status"] == "APPROVED"]
     st.subheader("Advice from your extension officer")

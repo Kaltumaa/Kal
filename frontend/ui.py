@@ -1141,3 +1141,43 @@ def search_markdown(md: str, query: str) -> str | None:
         else:
             out.append("\n".join(sec))
     return "\n\n".join(out) if out else None
+
+
+def ai_usage_line(usage: dict | None, what: str = "this") -> None:
+    """One line under any AI output: how many tokens and AI calls it took, from the audit log (not an estimate)."""
+    if usage is None:
+        st.caption(":material/token: AI use not recorded for this item (checked before token logging was added).")
+        return
+    if not usage.get("calls") and not usage.get("failed"):
+        st.caption(f":material/token: No AI used for {what}: the fixed rules and templates did the work (0 tokens).")
+        return
+    models = ", ".join(usage.get("models") or []) or "local AI"
+    parts = [f"**{usage['tokens']:,} tokens**", f"{usage['calls']} AI call{'s' if usage['calls'] != 1 else ''}",
+             f"{usage.get('model_seconds', 0):.0f} s of AI time", models]
+    if usage.get("failed"):
+        parts.append(f":orange[{usage['failed']} failed, fallback used]")
+    st.caption(f":material/token: AI used for {what}: " + " · ".join(parts) + " · our own server, no per-token bill")
+
+
+def ai_toast(usage: dict | None, what: str) -> None:
+    """A pop-up the moment an AI action finishes: its tokens, AI calls and AI time, from the audit log."""
+    if not usage:
+        return
+    if not usage.get("calls") and not usage.get("failed"):
+        st.toast(f"**{what}**: no AI needed, the fixed rules did it · 0 tokens", icon=":material/token:")
+        return
+    msg = (f"**{what}**: {usage['tokens']:,} tokens · {usage['calls']} AI call{'s' if usage['calls'] != 1 else ''}"
+           f" · {usage.get('model_seconds', 0):.0f} s of AI time")
+    if usage.get("failed"):
+        msg += f" · {usage['failed']} failed, fallback used"
+    st.toast(msg, icon=":material/token:", duration="infinite")    # stays until closed: drafts take minutes
+
+
+def queue_ai_toast(usage: dict | None, what: str) -> None:
+    """For actions followed by st.rerun(): the pop-up shows on the next run (see flush_ai_toasts)."""
+    st.session_state.setdefault("ai_toasts", []).append((usage, what))
+
+
+def flush_ai_toasts() -> None:
+    for usage, what in st.session_state.pop("ai_toasts", []):
+        ai_toast(usage, what)

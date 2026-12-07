@@ -24,14 +24,14 @@ class _Resp:
         return self._data
 
 
-def test_off_without_url(monkeypatch):
+def test_off_without_url(temp_db, monkeypatch):
     monkeypatch.setattr(pc, "_test_post", None)
     monkeypatch.setattr(config, "PLANT_CLASSIFIER_URL", "")
     assert pc.status()["enabled"] is False
     assert pc.classify(_jpeg_with_exif()) is None
 
 
-def test_asks_each_model_and_strips_metadata(monkeypatch):
+def test_asks_each_model_and_strips_metadata(temp_db, monkeypatch):
     calls = []
 
     def fake_post(url, params, files, timeout):
@@ -53,7 +53,7 @@ def test_asks_each_model_and_strips_metadata(monkeypatch):
     assert out[0]["top"][1]["label"] == "Corn (maize) · Northern Leaf Blight"
 
 
-def test_errors_are_reported_not_raised(monkeypatch):
+def test_errors_are_reported_not_raised(temp_db, monkeypatch):
     monkeypatch.setattr(pc, "_test_post", lambda *a, **k: _Resp(503, {"detail": "model not ready yet"}))
     monkeypatch.setattr(config, "PLANT_CLASSIFIER_MODELS", "plantvillage")
     out = pc.classify(_jpeg_with_exif())

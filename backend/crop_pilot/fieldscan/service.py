@@ -16,7 +16,7 @@ import httpx
 from PIL import Image, ImageFilter, ImageStat, UnidentifiedImageError
 
 from crop_pilot import config
-from crop_pilot.core import knowledge, sanitizer, telemetry
+from crop_pilot.core import ai_usage, knowledge, sanitizer, telemetry
 from crop_pilot.database.db import connect
 from crop_pilot.dispatch.approval import ApprovalError, validate_signature
 
@@ -58,7 +58,7 @@ def _ensure(conn) -> None:
     conn.executescript(SCHEMA)
     cols = {r[1] for r in conn.execute("PRAGMA table_info(field_scans)")}
     for col in ("officer_finding", "officer_note", "image_quality", "submitted_by", "cloud_json", "ai_draft_json",
-                "classifier_json"):
+                "classifier_json", "ai_run_id"):
         if col not in cols:
             conn.execute(f"ALTER TABLE field_scans ADD COLUMN {col} TEXT")   # fixed names, no user input
 
@@ -117,7 +117,7 @@ def _classify(image_b64: str) -> tuple[dict, dict]:
         answers.append(text)
         latency, tokens = latency + m["latency_ms"], tokens + m["tokens"]
     return ({"subjects": answers[:-2], "healthy": answers[-2], "present": answers[-1]},
-            {"latency_ms": latency, "tokens": tokens})
+            {"latency_ms": latency, "tokens": tokens, "calls": len(answers)})
 
 
 def _yes_no(text: str | None) -> bool | None:
@@ -151,7 +151,8 @@ def analyse(image_b64: str, household_id: str | None, crop: str | None, submitte
     try:
         description, meta = _describe(image_b64)
         answers, meta2 = _classify(image_b64)
-        meta = {"latency_ms": meta["latency_ms"] + meta2["latency_ms"], "tokens": meta["tokens"] + meta2["tokens"]}
+        meta = {"latency_ms": meta["latency_ms"] + meta2["latency_ms"], "tokens": meta["tokens"] + meta2["tokens"],
+                "model_calls": 1 + meta2.get("calls", 0)}
         status = "ok"
     except (httpx.HTTPError, ValueError) as exc:
         description, answers, status = "", {"subjects": [], "healthy": ""}, "error"
@@ -173,17 +174,18 @@ def analyse(image_b64: str, household_id: str | None, crop: str | None, submitte
     description = (f"{description} [AI checks: main subject = {verdict['category']} "
                    f"(votes: {', '.join(verdict['votes']) or 'none'}); damage = {signs_label}]")
     telemetry.record(run_id, "ollama", f"vision:{VISION_MODEL}", {"household_id": hid, "crop": crop, "bytes": len(raw)},
-                     {"description": description, "candidates": candidates}, latency_ms=meta["latency_ms"],
+                     {"description": description, "candidates": candidates,
+                      "model_calls": meta.get("model_calls", 0)}, latency_ms=meta["latency_ms"],
                      token_count=meta.get("tokens"), status=status)
 
     from crop_pilot.fieldscan import deepleaf          # optional cloud second opinion, for the officer only
     cloud = deepleaf.second_opinion(raw, hid, crop)
     from crop_pilot.fieldscan import plant_classifier   # our own trained model(s), for the officer only
-    classifier = plant_classifier.classify(raw)
+    classifier = plant_classifier.classify(raw, run_id)
     # Qwen turns the best diagnosis text into the officer's draft and a Kiswahili call script (both drafts).
     from crop_pilot.fieldscan import voice_draft
     diagnosis = cloud["officer_draft"] if cloud and cloud.get("status") == "ok" else description
-    ai_draft = voice_draft.draft(diagnosis, crop, candidates[0]["pest"] if candidates else None) \
+    ai_draft = voice_draft.draft(diagnosis, crop, candidates[0]["pest"] if candidates else None, run_id) \
         if (status == "ok" or (cloud and cloud.get("status") == "ok")) and not hits else None
 
     SCAN_DIR.mkdir(parents=True, exist_ok=True)
@@ -191,11 +193,11 @@ def analyse(image_b64: str, household_id: str | None, crop: str | None, submitte
     with connect() as conn:
         cur = conn.execute("INSERT INTO field_scans (household_id, crop, image_file, model, description, "
                            "candidates_json, created_at, image_quality, submitted_by, cloud_json, ai_draft_json, "
-                           "classifier_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                           "classifier_json, ai_run_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                            (hid, crop, "pending", model_used, description, json.dumps(candidates), telemetry.now_iso(),
                             json.dumps(quality), submitted_by, json.dumps(cloud) if cloud else None,
                             json.dumps(ai_draft) if ai_draft else None,
-                            json.dumps(classifier) if classifier else None))
+                            json.dumps(classifier) if classifier else None, run_id))
         scan_id = cur.lastrowid
         name = f"scan_{scan_id}.{ext}"
         (SCAN_DIR / name).write_bytes(raw)
@@ -206,7 +208,8 @@ def analyse(image_b64: str, household_id: str | None, crop: str | None, submitte
             "candidates": candidates, "model": model_used, "status": "UNVERIFIED",
             "vision_available": status == "ok", "injection_flag": bool(hits), "image_quality": quality,
             "inconclusive": bool(quality["issues"]), "not_a_plant": quality["subject_present"] is False,
-            "cloud": cloud, "classifier": classifier, "ai_draft": ai_draft, "submitted_by": submitted_by}
+            "cloud": cloud, "classifier": classifier, "ai_draft": ai_draft, "submitted_by": submitted_by,
+            "ai_run_id": run_id, "ai_usage": ai_usage.for_run(run_id)}
 
 
 def list_scans() -> list[dict]:
@@ -221,6 +224,9 @@ def list_scans() -> list[dict]:
         r["cloud"] = json.loads(r.pop("cloud_json", None) or "null")
         r["ai_draft"] = json.loads(r.pop("ai_draft_json", None) or "null")
         r["classifier"] = json.loads(r.pop("classifier_json", None) or "null")
+    usage = ai_usage.for_runs([r["ai_run_id"] for r in rows if r.get("ai_run_id")])
+    for r in rows:
+        r["ai_usage"] = usage.get(r.get("ai_run_id"))        # None for photos checked before this was logged
     return rows
 
 

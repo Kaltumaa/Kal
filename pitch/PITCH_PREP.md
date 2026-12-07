@@ -1,21 +1,3 @@
-# TALO: pitch prep against the judging criteria
-
-Deck: `pitch/TALO_Pitch_Deck_5_slides.pptx`: clean slides, the detail is in each slide's speaker notes (rebuild: `cd pitch && node build.js`, numbers in `data.json`).
-Live app: **https://talo.52-45-15-139.sslip.io** · API: https://talo-api.52-45-15-139.sslip.io
-
-## 0. The 5 minutes
-
-| Time | What | Slide |
-|---|---|---|
-| 0:00–0:20 | Mama Wanjiru opener (no slide yet) | — |
-| 0:20–0:45 | Problem: 1 : 1,380, our user, today's workaround | 1 |
-| 0:45–1:05 | What it costs to go without (sourced figures) | 2 |
-| 1:05–1:30 | How it works + what is live | 3 |
-| 1:30–3:50 | **Live demo** (script in section 4) | browser |
-| 3:50–4:30 | Cost per advice, who pays, margin at scale | 4 |
-| 4:30–5:00 | Ask + impact metrics | 5 |
-
-Speaker notes in the deck hold the exact words for each slide.
 
 ## 1. Be honest: what is real, and what is not
 

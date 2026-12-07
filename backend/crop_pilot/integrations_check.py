@@ -45,12 +45,18 @@ def _ok(r: httpx.Response, what: str) -> httpx.Response:
 
 # --- the checks ------------------------------------------------------------------------------------------------------
 def open_meteo() -> dict:
+    licence = config.open_meteo_licence()
+
     def go():
-        r = _ok(httpx.get(config.OPEN_METEO_URL, params={"latitude": -1.285, "longitude": 36.735,
-                                                          "hourly": "precipitation", "forecast_days": 1},
-                          timeout=TIMEOUT), "Open-Meteo")
-        return f"{len(r.json()['hourly']['time'])} hourly values for Riruta"
-    return _probe("Open-Meteo", "Live weather (primary)", config.LIVE_WEATHER, "CROP_PILOT_LIVE_WEATHER=0", go)
+        r = _ok(httpx.get(config.open_meteo_url(), timeout=TIMEOUT,
+                          params=config.open_meteo_params({"latitude": -1.285, "longitude": 36.735,
+                                                           "hourly": "precipitation", "forecast_days": 1})),
+                "Open-Meteo")
+        plan = "paid plan, commercial use OK" if licence == "commercial" else "free plan, NON-COMMERCIAL use only"
+        return f"{len(r.json()['hourly']['time'])} hourly values for Riruta ({plan})"
+    return _probe("Open-Meteo", "Live weather (primary)", config.LIVE_WEATHER and licence != "off",
+                  "CROP_PILOT_LIVE_WEATHER=0" if not config.LIVE_WEATHER else "OPEN_METEO_API_KEY (commercial mode)",
+                  go)
 
 
 def visual_crossing() -> dict:
@@ -178,7 +184,10 @@ def _sandbox(name: str) -> bool:
 
 
 def run() -> list[dict]:
-    results = [check() for check in CHECKS]
+    # All checks at once: the page waits for the slowest one, not for the sum of them.
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=len(CHECKS)) as pool:
+        results = list(pool.map(lambda check: check(), CHECKS))
     for r in results:
         if r["state"] == "LIVE" and _sandbox(r["name"]):
             r["state"] = "SANDBOX"

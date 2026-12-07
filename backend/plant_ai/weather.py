@@ -23,7 +23,10 @@ from zoneinfo import ZoneInfo
 import httpx
 
 TZ = ZoneInfo("Africa/Nairobi")
-OPEN_METEO_URL = os.environ.get("OPEN_METEO_URL", "https://api.open-meteo.com/v1/forecast")
+# The free api.open-meteo.com is non-commercial only; a paid key uses the customer-api host.
+OPEN_METEO_API_KEY = os.environ.get("OPEN_METEO_API_KEY", "")
+OPEN_METEO_URL = os.environ.get("OPEN_METEO_URL") or (
+    "https://customer-api.open-meteo.com/v1/forecast" if OPEN_METEO_API_KEY else "https://api.open-meteo.com/v1/forecast")
 VISUAL_CROSSING_URL = os.environ.get(
     "VISUAL_CROSSING_URL", "https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline")
 TIMEOUT_S = float(os.environ.get("PLANT_AI_WEATHER_TIMEOUT", "8"))
@@ -63,6 +66,8 @@ async def open_meteo_http(lat: float, lon: float) -> list[dict]:
     params = {"latitude": round(lat, 4), "longitude": round(lon, 4), "timezone": "Africa/Nairobi", "forecast_days": 3,
               "hourly": "precipitation,precipitation_probability,relative_humidity_2m,wind_speed_10m",
               "wind_speed_unit": "kmh"}
+    if OPEN_METEO_API_KEY:
+        params["apikey"] = OPEN_METEO_API_KEY
     async with httpx.AsyncClient(timeout=TIMEOUT_S) as c:
         r = await c.get(OPEN_METEO_URL, params=params)
     if r.status_code != 200:

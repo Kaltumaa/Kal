@@ -40,6 +40,10 @@ LLM_TIMEOUT_S = float(os.environ.get("CROP_PILOT_LLM_TIMEOUT", "120"))
 LLM_NUM_CTX = int(os.environ.get("CROP_PILOT_LLM_NUM_CTX", "4096"))
 LLM_KEEP_ALIVE = os.environ.get("CROP_PILOT_LLM_KEEP_ALIVE", "1m")
 DISABLE_LLM = os.environ.get("CROP_PILOT_DISABLE_LLM") == "1"
+# Which model drives the agent: "ollama" (local, default) or "anthropic" (Claude through Anthropic's API).
+LLM_PROVIDER = (os.environ.get("CROP_PILOT_LLM_PROVIDER") or "ollama").strip().lower()
+ANTHROPIC_MODEL = os.environ.get("CROP_PILOT_ANTHROPIC_MODEL") or "claude-haiku-5-5"
+ANTHROPIC_EFFORT = os.environ.get("CROP_PILOT_ANTHROPIC_EFFORT") or "low"   # low | medium | high
 # Swahili farmer messages come from fixed templates unless this is on. Off by default: in our tests qwen2.5:3b wrote
 # Swahili that kept the numbers and names but was meaningless (and once vulgar). Turn on for a stronger local model.
 SW_TRANSLATE_WITH_MODEL = os.environ.get("CROP_PILOT_SW_MODEL") == "1"
@@ -55,6 +59,12 @@ DEEPLEAF_TIMEOUT_S = 60.0
 PLANT_CLASSIFIER_URL = os.environ.get("PLANT_CLASSIFIER_URL", "").rstrip("/")
 PLANT_CLASSIFIER_MODELS = os.environ.get("PLANT_CLASSIFIER_MODELS") or "plantvillage,plantdoc"
 PLANT_CLASSIFIER_TIMEOUT_S = 30.0
+
+# --- Cost of one advisory, shown on the AI assurance page (assumptions, override per deployment) ----------------------
+SERVER_USD_PER_HOUR = float(os.environ.get("SERVER_USD_PER_HOUR") or 0.30)   # e.g. AWS t3a.2xlarge on-demand
+KES_PER_USD = float(os.environ.get("KES_PER_USD") or 129)
+SMS_KES_PER_ADVICE = float(os.environ.get("SMS_KES_PER_ADVICE") or 1.60)     # 2 SMS parts × KES 0.80
+PILOT_OUTCOMES_PER_MONTH = int(os.environ.get("PILOT_OUTCOMES_PER_MONTH") or 2000)   # 500 farmers × 4 advisories
 # Farmers are sent to DeepLeaf as a salted hash of the household id, never a name or phone number.
 DEEPLEAF_ID_SALT = os.environ.get("DEEPLEAF_ID_SALT") or "mkulima-hub"
 
@@ -107,7 +117,11 @@ STORM_PENALTY = {"LOW": 0, "MODERATE": 15, "HIGH": 40}
 PLANTING_RAIN_7D_MM = 25.0   # onset rule of thumb: >= 25 mm expected over 7 days (maize, beans, potato, kale)
 # Drought-tolerant crops can be sown on less rain (rule of thumb used by this desk; see crop_calendar_nairobi.md).
 PLANTING_RAIN_BY_CROP = {"Sorghum": 15.0, "Cowpeas": 15.0, "Sweet Potato": 18.0, "Groundnut": 20.0}
-WASHOUT_RAIN_72H_MM = 50.0   # flash-washout risk
+WASHOUT_RAIN_72H_MM = 50.0   # flash-washout risk: no planting and no spraying
+# A spray is washed off by much less rain than it takes to wash out seed. Tested on the March-May 2026 long rains at
+# three Kiambu sites (Open-Meteo day-ahead forecasts vs CHIRPS rainfall): a 30 mm forecast caught 27 of 32 real
+# 50 mm+ three-day downpours (the 50 mm trigger caught 16), while asking farmers to wait in about 1 window in 5.
+SPRAY_WASHOUT_RAIN_72H_MM = 30.0
 WEATHER_STALE_DAYS = 3
 
 # The office this deployment serves. The self-check refuses drafts for plots outside these wards.
@@ -251,7 +265,32 @@ CARD_TIMEOUT_S = 20.0
 # --- Live weather: Open-Meteo (primary, keyless) + Visual Crossing (secondary, keyed) --------------------------------
 # Off (CROP_PILOT_LIVE_WEATHER=0) = no network: the cached sub-county climate baseline is used and flagged as such.
 LIVE_WEATHER = os.environ.get("CROP_PILOT_LIVE_WEATHER", "1") == "1"
-OPEN_METEO_URL = os.environ.get("OPEN_METEO_URL") or "https://api.open-meteo.com/v1/forecast"
+# Open-Meteo licence: the free API (api.open-meteo.com) is for NON-COMMERCIAL use only. A paid plan gives an API key
+# and the customer-api host. With CROP_PILOT_COMMERCIAL=1 (a paying customer or pilot), the free API is never called:
+# without OPEN_METEO_API_KEY, Open-Meteo is switched off and Visual Crossing (+ the cache and baseline) is used.
+# Open-Meteo data is CC BY 4.0: show OPEN_METEO_ATTRIBUTION wherever its forecasts are shown.
+OPEN_METEO_API_KEY = os.environ.get("OPEN_METEO_API_KEY", "")
+COMMERCIAL_USE = os.environ.get("CROP_PILOT_COMMERCIAL") == "1"
+OPEN_METEO_URL = os.environ.get("OPEN_METEO_URL", "")          # override; empty = chosen by open_meteo_url()
+OPEN_METEO_FREE_URL = "https://api.open-meteo.com/v1/forecast"
+OPEN_METEO_PAID_URL = "https://customer-api.open-meteo.com/v1/forecast"
+OPEN_METEO_ATTRIBUTION = "Weather data by Open-Meteo.com (CC BY 4.0)"
+
+
+def open_meteo_licence() -> str:
+    """'commercial' (paid key), 'free_noncommercial' (free API, allowed only outside commercial use) or 'off'."""
+    if OPEN_METEO_API_KEY:
+        return "commercial"
+    return "off" if COMMERCIAL_USE else "free_noncommercial"
+
+
+def open_meteo_url() -> str:
+    return OPEN_METEO_URL or (OPEN_METEO_PAID_URL if OPEN_METEO_API_KEY else OPEN_METEO_FREE_URL)
+
+
+def open_meteo_params(params: dict) -> dict:
+    """The request parameters, with the paid plan's key when there is one."""
+    return {**params, "apikey": OPEN_METEO_API_KEY} if OPEN_METEO_API_KEY else dict(params)
 VISUAL_CROSSING_API_KEY = os.environ.get("VISUAL_CROSSING_API_KEY", "")
 VISUAL_CROSSING_URL = (os.environ.get("VISUAL_CROSSING_URL")
                        or "https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline")

@@ -23,6 +23,8 @@ PUBLIC_FIELDS = ("id", "email", "full_name", "role", "institution_id", "county",
                  "last_login_at")
 # Dummy hash so a login for an unknown e-mail costs the same as a wrong password (no account enumeration by timing).
 _DUMMY_HASH = hash_password("timing-equaliser-not-a-password")
+ROLES = ("farmer", "extension_officer", "institution")
+ROLE_WORD = {"farmer": "farmer", "extension_officer": "extension officer", "institution": "institution"}
 
 
 class AccountError(ValueError):
@@ -71,7 +73,7 @@ def _insert_user(conn, **fields) -> int:
                            tuple(fields.values()))
     except sqlite3.IntegrityError as exc:
         if "UNIQUE" in str(exc):
-            raise AccountError("An account with this e-mail already exists.") from exc
+            raise AccountError("An account with this e-mail already exists for this role.") from exc
         raise AccountError("Account details are incomplete for this role.") from exc
     return cur.lastrowid
 
@@ -208,16 +210,28 @@ def designate_lead_farmer(institution_id: int, household_id: str) -> dict:
     return {"lead_farmer": public(row), "cells": cells}     # public() reads again: only after this write commits
 
 
-def login(email: str, password: str) -> dict:
+def login(email: str, password: str, role: str | None = None) -> dict:
+    """One e-mail may hold accounts in several roles (say farmer and extension officer). `role` picks one; it is
+    needed only when the e-mail and password match more than one account."""
     try:
         addr = _email(email)
     except AccountError:
         addr = ""
+    if role is not None and role not in ROLES:
+        raise AuthError("Choose Farmer, Extension officer or Institution.")
     with connect() as conn:
-        row = conn.execute("SELECT * FROM users WHERE email = ?", (addr,)).fetchone() if addr else None
-        ok = verify_password(password, row["password_hash"] if row else _DUMMY_HASH)
-        if row is None or not ok:
-            raise AuthError("Wrong e-mail or password.")
+        rows = conn.execute("SELECT * FROM users WHERE email = ? ORDER BY id", (addr,)).fetchall() if addr else []
+        if role:
+            rows = [r for r in rows if r["role"] == role]
+        matches = [r for r in rows if verify_password(password, r["password_hash"])]
+        if not rows:
+            verify_password(password, _DUMMY_HASH)          # same cost as a wrong password
+        if not matches:
+            raise AuthError("Wrong e-mail or password." if not role else
+                            f"Wrong e-mail or password for a {ROLE_WORD[role]} account.")
+        if len(matches) > 1:
+            raise AuthError("This e-mail has more than one account. Choose who you are signing in as.")
+        row = matches[0]
         status = row["approval_status"] if "approval_status" in row.keys() else "approved"
         if status == "pending":
             raise AuthError("Your account is waiting for your institution to approve it.")

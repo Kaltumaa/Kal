@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 
 import httpx
@@ -92,14 +93,22 @@ def with_keypad(script: str) -> str:
     return f"{s} {KEYPAD_SW}".strip()
 
 
+_LAST = threading.local()     # the model's own token count and time for this thread's latest _ask
+
+
 def _ask(prompt: str) -> str:
+    """The model's reply; the model's own token count and the call's time go to _LAST.usage."""
+    started = time.perf_counter()
     with httpx.Client(timeout=config.LLM_TIMEOUT_S) as client:
         r = client.post(f"{config.OLLAMA_HOST}/api/generate", json={
             "model": config.OLLAMA_MODEL, "prompt": prompt, "format": "json", "stream": False,
             "keep_alive": config.LLM_KEEP_ALIVE,
             "options": {"temperature": 0.2, "num_predict": 450, "num_ctx": config.LLM_NUM_CTX}})
         r.raise_for_status()
-        return r.json().get("response", "")
+        data = r.json()
+    _LAST.usage = {"tokens": int(data.get("prompt_eval_count", 0)) + int(data.get("eval_count", 0)),
+                   "latency_ms": (time.perf_counter() - started) * 1000}
+    return data.get("response", "")
 
 
 def parse(reply: str, keys: tuple[str, ...] = ("extension_officer_draft", "farmer_kiswahili_voice_script")) -> dict | None:
@@ -118,7 +127,7 @@ def parse(reply: str, keys: tuple[str, ...] = ("extension_officer_draft", "farme
     return out if all(isinstance(v, str) and v.strip() for v in out.values()) else None
 
 
-def draft(diagnosis: str, crop: str | None, finding: str | None) -> dict:
+def draft(diagnosis: str, crop: str | None, finding: str | None, run_id: str | None = None) -> dict:
     """Officer draft + Kiswahili call script. Always returns both keys; `source` says where each came from."""
     started = time.perf_counter()
     result = {"extension_officer_draft": "", "farmer_kiswahili_voice_script": with_keypad(template_sw(finding)),
@@ -131,6 +140,7 @@ def draft(diagnosis: str, crop: str | None, finding: str | None) -> dict:
     prompt = (PROMPT if use_sw else PROMPT_OFFICER).format(crop=crop or "unknown", finding=finding or "unclear",
                                                            diagnosis=diag)
     keys = ("extension_officer_draft", "farmer_kiswahili_voice_script") if use_sw else ("extension_officer_draft",)
+    _LAST.usage = {"tokens": 0, "latency_ms": 0.0}
     try:
         parsed = parse(_ask(prompt), keys)
     except (httpx.HTTPError, ValueError) as exc:
@@ -148,7 +158,11 @@ def draft(diagnosis: str, crop: str | None, finding: str | None) -> dict:
                 result["error"] = "model Kiswahili looked broken (repeated words); template used"
     elif not result["error"]:
         result["error"] = "reply was not the two-key JSON"
-    telemetry.record(f"voicedraft-{int(time.time() * 1000)}", "ollama", f"chat:{config.OLLAMA_MODEL}:voice_draft",
-                     {"crop": crop, "finding": finding}, {k: result[k] for k in ("source", "error")},
-                     latency_ms=(time.perf_counter() - started) * 1000, status="ok" if not result["error"] else "error")
+    usage = getattr(_LAST, "usage", None) or {"tokens": 0, "latency_ms": 0.0}
+    telemetry.record(run_id or f"voicedraft-{int(time.time() * 1000)}", "ollama",
+                     f"chat:{config.OLLAMA_MODEL}:voice_draft",
+                     {"crop": crop, "finding": finding},
+                     {**{k: result[k] for k in ("source", "error")}, "model_tokens": usage["tokens"]},
+                     latency_ms=usage["latency_ms"] or (time.perf_counter() - started) * 1000,
+                     token_count=usage["tokens"], status="ok" if not result["error"] else "error")
     return result

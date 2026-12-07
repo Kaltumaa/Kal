@@ -260,7 +260,7 @@ GOOD_JSON = ('{"extension_officer_draft": "Likely fall armyworm: window-pane fee
              'Scout 20 plants in a W.", "farmer_kiswahili_voice_script": "Habari mzee. Mahindi yako yana viwavijeshi."}')
 
 
-def test_voice_draft_two_keys_with_template_kiswahili_by_default(monkeypatch):
+def test_voice_draft_two_keys_with_template_kiswahili_by_default(temp_db, monkeypatch):
     monkeypatch.setattr(config, "DISABLE_LLM", False)
     monkeypatch.setattr(config, "SW_TRANSLATE_WITH_MODEL", False)
     seen = {}
@@ -274,7 +274,7 @@ def test_voice_draft_two_keys_with_template_kiswahili_by_default(monkeypatch):
     assert "farmer_kiswahili_voice_script" not in seen["p"]          # the small model is not asked for Kiswahili
 
 
-def test_looping_model_kiswahili_is_rejected(monkeypatch):
+def test_looping_model_kiswahili_is_rejected(temp_db, monkeypatch):
     monkeypatch.setattr(config, "DISABLE_LLM", False)
     monkeypatch.setattr(config, "SW_TRANSLATE_WITH_MODEL", True)
     loop = GOOD_JSON.replace("Habari mzee. Mahindi yako yana viwavijeshi.", "Hala kwa maana " + "yanaona " * 40)
@@ -285,7 +285,7 @@ def test_looping_model_kiswahili_is_rejected(monkeypatch):
     assert not voice_draft.looks_broken("Habari mzee. Mahindi yako yana viwavijeshi, afisa atathibitisha.")
 
 
-def test_voice_draft_uses_model_kiswahili_only_when_allowed_and_keypad_once(monkeypatch):
+def test_voice_draft_uses_model_kiswahili_only_when_allowed_and_keypad_once(temp_db, monkeypatch):
     monkeypatch.setattr(config, "DISABLE_LLM", False)
     monkeypatch.setattr(config, "SW_TRANSLATE_WITH_MODEL", True)
     reply = GOOD_JSON.replace("viwavijeshi.", "viwavijeshi. Kama umeelewa, bonyeza moja.")
@@ -294,7 +294,7 @@ def test_voice_draft_uses_model_kiswahili_only_when_allowed_and_keypad_once(monk
     assert script.startswith("Habari mzee") and script.count("bonyeza moja") == 1
 
 
-def test_voice_draft_falls_back_on_bad_json_or_injection(monkeypatch):
+def test_voice_draft_falls_back_on_bad_json_or_injection(temp_db, monkeypatch):
     monkeypatch.setattr(config, "DISABLE_LLM", False)
     monkeypatch.setattr(voice_draft, "_ask", lambda prompt: "Sure! Here is the advice you asked for.")
     bad = voice_draft.draft("frass", "Maize", "Aphids")

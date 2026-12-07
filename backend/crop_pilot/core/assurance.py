@@ -34,12 +34,16 @@ def summary() -> dict:
             "SELECT server FROM tool_calls WHERE actor = 'agent'"))
         runs = conn.execute("SELECT COUNT(DISTINCT run_id) FROM tool_calls WHERE tool = 'planner'").fetchone()[0]
         per_run = [dict(r) for r in conn.execute(
-            "SELECT run_id, SUM(CASE WHEN server='ollama' THEN 1 ELSE 0 END) AS model_calls, "
-            "SUM(CASE WHEN server='ollama' THEN COALESCE(token_estimate,0) ELSE 0 END) AS tokens, "
-            "SUM(CASE WHEN server IN ('crop-pilot','filesystem') THEN 1 ELSE 0 END) AS tool_calls "
-            "FROM tool_calls WHERE run_id IN (SELECT run_id FROM tool_calls WHERE tool='planner') GROUP BY run_id")]
+            "SELECT run_id, SUM(CASE WHEN server IN ('crop-pilot','filesystem') THEN 1 ELSE 0 END) AS tool_calls "
+            "FROM tool_calls WHERE run_id IN (SELECT run_id FROM tool_calls WHERE tool='planner') "
+            "GROUP BY run_id ORDER BY MIN(id)")]
 
     from crop_pilot import config
+    from crop_pilot.core import ai_usage
+    usage = ai_usage.for_runs([r["run_id"] for r in per_run])
+    for r in per_run:      # only calls the model answered; a failed call is not an AI call with a guessed count
+        u = usage.get(r["run_id"]) or {}
+        r["model_calls"], r["tokens"] = u.get("calls", 0), u.get("tokens", 0)
     used = [r for r in per_run if r["model_calls"]]
     tokens = {"model": config.OLLAMA_MODEL, "runs": len(per_run), "runs_with_model": len(used),
               "avg_tokens": round(sum(r["tokens"] for r in used) / len(used)) if used else 0,

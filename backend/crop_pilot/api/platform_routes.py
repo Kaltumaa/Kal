@@ -53,6 +53,7 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: str = Field(..., max_length=254)
     password: str = Field(..., max_length=256)
+    role: str | None = Field(None, max_length=20)      # needed only when one e-mail has several accounts
 
 
 @router.post("/auth/register", status_code=201)
@@ -83,7 +84,7 @@ def institutions_list():
 @router.post("/auth/login")
 def login(req: LoginRequest):
     try:
-        return accounts.login(req.email, req.password)
+        return accounts.login(req.email, req.password, req.role)
     except AuthError as exc:
         raise HTTPException(401, detail=str(exc))
 

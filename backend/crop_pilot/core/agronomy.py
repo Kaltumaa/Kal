@@ -62,6 +62,7 @@ def rainfall_outlook(weather: dict, today: date | None = None) -> dict:
         spray_band = "UNSAFE"
 
     washout = r72 >= config.WASHOUT_RAIN_72H_MM or storm == "HIGH"
+    spray_washout = washout or r72 >= config.SPRAY_WASHOUT_RAIN_72H_MM
     planting_window = "OPEN" if (r7d >= config.PLANTING_RAIN_7D_MM and not washout) else "CLOSED"
 
     issued = weather.get("issued_at")
@@ -96,6 +97,7 @@ def rainfall_outlook(weather: dict, today: date | None = None) -> dict:
         "spray_safety_index": index,
         "spray_band": spray_band,
         "washout_risk": washout,
+        "spray_washout_risk": spray_washout,
         "planting_window": planting_window,
         "forecast_issued_at": issued,
         "forecast_age_days": age_days,
@@ -256,6 +258,7 @@ def chemical_rotation(field_log: list[dict] | None, today: date | None = None, k
 RULE_TITLES = {
     "R1_injection_lock": "Record locked", "R2_washout_hold": "Washout risk",
     "R2b_wind_hold": "Too windy: drift risk to neighbours", "R2c_rain_soon_hold": "Rain due: spray would wash off",
+    "R2d_spray_washout_hold": "Heavy rain ahead: spray would wash off",
     "R6c_risk_window": "Pest risk window: scout",
     "R3_threat_spray": "Confirmed pest nearby", "R4_planting_window": "Planting window open",
     "R4b_clear_weeds_first": "Vegetation moisture trap", "R4c_false_start_hold": "Deceptive false start",
@@ -377,6 +380,13 @@ def _decide(plot: dict, rain: dict | None, pests: dict | None, *, pattern: dict 
                        f"{config.SPRAY_DRY_HOURS} dry hours to dry on the leaves, or it washes off and the money is lost.")
         reasons.append("Spray when at least 6 dry hours are forecast; check the label's rain-fast time.")
         return {"status": "PENDING_REVIEW", "verdict": "HOLD", "rule": "R2c_rain_soon_hold", "reasons": reasons}
+
+    if threat and rain.get("spray_washout_risk"):
+        reasons.append(f"Verified {threat['pest']} ({threat['severity']}) {threat['distance_km']} km away, but "
+                       f"{rain['rain_72h_mm']} mm of rain is forecast over 72 h (spray limit "
+                       f"{config.SPRAY_WASHOUT_RAIN_72H_MM:.0f} mm). It would wash the spray off before it works.")
+        reasons.append("Scout meanwhile and spray once the heavy rain has passed.")
+        return {"status": "PENDING_REVIEW", "verdict": "HOLD", "rule": "R2d_spray_washout_hold", "reasons": reasons}
 
     if threat and rain.get("wind_too_strong"):
         reasons.append(f"Verified {threat['pest']} ({threat['severity']}) {threat['distance_km']} km away, but wind "

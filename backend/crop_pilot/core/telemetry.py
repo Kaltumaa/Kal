@@ -28,7 +28,9 @@ def record(run_id: str, server: str, tool: str, inputs: object, output: object, 
     inputs_json = json.dumps(inputs, default=str, ensure_ascii=False)
     output_json = json.dumps(output, default=str, ensure_ascii=False)[:20_000]
     call_hash = hashlib.sha256(f"{run_id}|{server}|{tool}|{inputs_json}|{ts}".encode()).hexdigest()[:16]
-    tokens = token_count if token_count is not None else estimate_tokens(inputs_json, output_json)
+    # AI model calls carry the model's own count; one with no count was never answered, so it used 0 tokens.
+    tokens = token_count if token_count is not None else 0 if server == "ollama" else \
+        estimate_tokens(inputs_json, output_json)
     audit.info("[audit] %s %s/%s %s by=%s approved_by=%s %.0fms %dtok", run_id, server, tool, status, actor,
                approved_by or "-", latency_ms, tokens)
     try:
